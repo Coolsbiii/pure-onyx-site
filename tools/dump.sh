@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Full asset dump of a Pure Onyx PC build with AssetStudioModCLI.
 # Env: DATA = path to the <game>_Data dir, ASCLI = AssetStudioModCLI command line,
-#      OUT = output root (default: out), VERSION = version label for the report.
+#      OUT = output root (default: out), VERSION = version label for the report,
+#      STAGES = optional space separated subset of:
+#               info tex2d sprite audio textAsset monoBehaviour animator models
 # Every stage is tolerant: a failing stage records its rc and the run continues,
 # so one bad asset type never loses the rest of the dump.
 set -uo pipefail
@@ -10,9 +12,17 @@ set -uo pipefail
 : "${ASCLI:?ASCLI is required}"
 OUT="${OUT:-out}"
 VERSION="${VERSION:-unknown}"
+STAGES="${STAGES:-info tex2d sprite audio textAsset monoBehaviour animator models}"
 mkdir -p "$OUT"
 
 read -r -a AS <<< "$ASCLI"
+
+want() {
+  case " $STAGES " in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
 
 # run_stage <name> <args...>: run AssetStudioModCLI on DATA, log to $OUT/log-<name>.txt.
 # rc goes to $OUT/rc-<name>; the function never aborts the dump.
@@ -27,25 +37,42 @@ run_stage() {
 }
 
 # info: counts of every exportable asset type. First thing to read after a run.
-echo "=== stage info"
-"${AS[@]}" "$DATA" -m info --load-all > "$OUT/info.txt" 2>&1
-echo "$?" > "$OUT/rc-info"
-echo "stage info rc=$(cat "$OUT/rc-info")"
+if want info; then
+  echo "=== stage info"
+  "${AS[@]}" "$DATA" -m info --load-all > "$OUT/info.txt" 2>&1
+  echo "$?" > "$OUT/rc-info"
+  echo "stage info rc=$(cat "$OUT/rc-info")"
+fi
 
 # Textures + sprites as PNG (lossless, 1:1 to the game's own images).
-run_stage tex2d -t tex2d --image-format png --export-asset-list xml -o "$OUT/tex2d"
-run_stage sprite -t sprite --image-format png -o "$OUT/sprite"
+if want tex2d; then
+  run_stage tex2d -t tex2d --image-format png --export-asset-list xml -o "$OUT/tex2d"
+fi
+if want sprite; then
+  run_stage sprite -t sprite --image-format png -o "$OUT/sprite"
+fi
 
 # Audio, strings/data tables, serialized components.
-run_stage audio -t audio -o "$OUT/audio"
-run_stage textAsset -t textAsset -o "$OUT/text"
-run_stage monoBehaviour -t monoBehaviour --assembly-folder "$DATA/Managed" -o "$OUT/mono"
+if want audio; then
+  run_stage audio -t audio -o "$OUT/audio"
+fi
+if want textAsset; then
+  run_stage textAsset -t textAsset -o "$OUT/text"
+fi
+if want monoBehaviour; then
+  run_stage monoBehaviour -t monoBehaviour --assembly-folder "$DATA/Managed" -o "$OUT/mono"
+fi
 
 # Animator assets: one FBX per rig with its bound AnimationClips.
-run_stage animator -m animator --fbx-scale-factor 1 --fbx-dump-materials -o "$OUT/animator"
+# Needs libxml2.so.2 on the host (libAssetStudioFBXNative.so): use ubuntu-24.04.
+if want animator; then
+  run_stage animator -m animator --fbx-scale-factor 1 --fbx-dump-materials -o "$OUT/animator"
+fi
 
 # Models: every model GameObject as its own FBX (materials dumped alongside).
-run_stage models -m splitObjects --fbx-animation skip --fbx-dump-materials -o "$OUT/models"
+if want models; then
+  run_stage models -m splitObjects --fbx-animation skip --fbx-dump-materials -o "$OUT/models"
+fi
 
 # Asset list xml (if AssetStudio wrote it inside the tex2d folder) -> $OUT/assets_info.xml
 find "$OUT/tex2d" -maxdepth 2 -name '*.xml' -exec cp {} "$OUT/assets_info.xml" \; 2>/dev/null || true
@@ -53,6 +80,7 @@ find "$OUT/tex2d" -maxdepth 2 -name '*.xml' -exec cp {} "$OUT/assets_info.xml" \
 {
   echo "version=$VERSION"
   echo "data=$DATA"
+  echo "stages=$STAGES"
   echo "date=$(date -u +%FT%TZ)"
   echo "--- size by stage"
   du -sh "$OUT"/* 2>/dev/null
@@ -73,7 +101,6 @@ find "$OUT/tex2d" -maxdepth 2 -name '*.xml' -exec cp {} "$OUT/assets_info.xml" \
     echo "### $(basename "$f") ($(wc -c < "$f") bytes)"
     tail -n 20 "$f"
   done
-  echo "--- info.txt"
-  cat "$OUT/info.txt"
+  [ -f "$OUT/info.txt" ] && { echo "--- info.txt"; cat "$OUT/info.txt"; }
 } > "$OUT/report.txt"
 cat "$OUT/report.txt"
