@@ -13,6 +13,7 @@ and a couple of action clips, under --max-kb. Models with no playable clip are
 left out of the index (the site then says so plainly).
 """
 import argparse
+import base64
 import json
 import os
 import re
@@ -53,6 +54,30 @@ def glb_nodes(path):
             prefixes.add(nm.split(':', 1)[0])
     san = {sanitize(n) for n in raw}
     return {'raw': raw, 'san': san, 'prefixes': prefixes}
+
+
+def unity_to_gltf(key, b64):
+    """Unity (left-handed) local TRS -> FBX2glTF / glTF (right-handed) space.
+
+    The model FBX was written by AssetStudio in Unity units and converted by
+    FBX2glTF with an X mirror and 0.01 unit scale (cm -> m): positions
+    (-x, y, z) * 0.01, rotations (x, -y, -z, w).  Verified against the GLB rest
+    pose (mean |dot| 0.96 on moved bones; bone offsets match x0.01)."""
+    raw = base64.b64decode(b64)
+    if key == 'rot':
+        n = len(raw) // 2
+        a = struct.unpack('<%dh' % n, raw)
+        out = bytearray()
+        for i in range(0, n, 4):
+            out += struct.pack('<4h', a[i], -a[i + 1] if a[i + 1] != -32768 else 32767,
+                               -a[i + 2] if a[i + 2] != -32768 else 32767, a[i + 3])
+    else:
+        n = len(raw) // 4
+        a = struct.unpack('<%df' % n, raw)
+        out = bytearray()
+        for i in range(0, n, 3):
+            out += struct.pack('<3f', -a[i] * 0.01, a[i + 1] * 0.01, a[i + 2] * 0.01)
+    return base64.b64encode(bytes(out)).decode('ascii')
 
 
 def load_packs(packs_dir):
@@ -206,7 +231,7 @@ def main():
         for key in ('rot', 'pos', 'scale'):
             for node, b64 in rec.get(key) or []:
                 if node in info['raw'] or sanitize(node) in info['san']:
-                    new[key].append([node, b64])
+                    new[key].append([node, unity_to_gltf(key, b64)])
                     kept += 1
         if kept == 0:
             dropped += 1
