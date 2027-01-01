@@ -100,5 +100,32 @@ jobs:
           TAG="dump-${VERSION}"
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx ${VERSION} dump" \
-              --notes "AssetStudioModCLI dump of Pure Onyx ${VERSION}: textures, sprites, audio, text, monkeyBehaviour, Animator FBX, split models. manifest.json + report.txt carry the counts."
-".replace("monkeyBehaviour", "monoBehaviour"), "encoding": "utf-8
+              --notes "AssetStudioModCLI dump of Pure Onyx ${VERSION}: textures, sprites, audio, text, monoBehaviour, Animator FBX, split models."
+          cp out/report.txt report.txt
+          cp out/info.txt info.txt
+          gh release upload "$TAG" report.txt info.txt manifest.json --clobber --repo "$GITHUB_REPOSITORY"
+          mkdir -p packed
+          for d in out/*/; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            echo "packing $name ($(du -sh "$d" | cut -f1))"
+            tar -C out -cf - "$name" | split -b 1800M - "packed/${name}.tar.part-"
+            rm -rf "$d"
+          done
+          tar -C out -cf packed/logs.tar log-*.txt rc-* 2>/dev/null || true
+          for f in packed/*; do
+            [ -f "$f" ] || continue
+            gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+            rm -f "$f"
+          done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" | head -40
+
+      - name: Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dump-report
+          path: |
+            report.txt
+            info.txt
+            manifest.json
+          if-no-files-found: warn
