@@ -1,32 +1,65 @@
 # PURE ONYX 1:1
 
-Every scene, every character, every model, every animation — straight from the game files (Pure Onyx PC builds, target **v0.150.0**).
+A 1:1 mirror of the Pure Onyx PC game, build **0.150.0**: every character, scene and playable animation clip, pulled straight from the game files.
 
-## View
+## Live site
 
-- **GitHub Pages**: https://coolsbiii.github.io/pure-onyx-site/ (after enabling Settings → Pages → Source: GitHub Actions; the `pages` workflow deploys `main`).
-- **FreeMilk / Docker**: `Dockerfile` + zero-dependency `server.js` (port `$PORT`, default 8080).
-- **Local**: `python3 -m http.server 3000` in this folder, then open http://localhost:3000/ — or `node server.js`.
+**https://coolsbiii.github.io/pure-onyx-site/**
 
-Routes (hash): `#/characters`, `#/character?id=<id>`, `#/scenes`, `#/scene?id=<id>`, `#/animations`, `#/animation?id=<id>`, `#/about`.
+- Home: search across 46 characters and 102 scenes.
+- Characters: 42 of 46 have a 3D model you can spin; the models with clips play the real game animations (Idle, Walk, scenes).
+- Scenes: 102 scenes with cast names.
+- Animations: playable clips grouped by character, plus the animation names in the game catalog.
+
+Direct links:
+- Character list: https://coolsbiii.github.io/pure-onyx-site/#/characters
+- Onyx (3D model, 10 clips): https://coolsbiii.github.io/pure-onyx-site/#/character?id=onyx
+- Scenes: https://coolsbiii.github.io/pure-onyx-site/#/scenes
+- Animations: https://coolsbiii.github.io/pure-onyx-site/#/animations
+
+Routes are hash based, so the site works from any sub-path (this repo is served under `/pure-onyx-site/`). All asset paths are relative.
 
 ## What is in the catalog (`data/catalog.json`)
 
-- **Characters** — game DB actors (`DBActor` records from the monoBehaviour dump: display names like *High Judge Marduk*, *Street Lord Wraxe*, *Bat Bunny*, *FK-Doll*) merged with the `Assets/PureOnyx/Actors/<group>/<Name>` containers; portrait thumbs from the game's UI sprites (`assets/thumbs/`).
-- **Scenes** — real gallery scenes (`DB` entries with display titles and cast resolved from `DBSexScene.compatName`), plus the `.unity` level scenes from the Addressables catalog.
-- **Animations** — clip keys from the game's Addressables `catalog.bin` (`.anim` table + H-anim containers) and clips read out of converted rig GLBs.
+- **Characters** — game DB actors merged with the `Assets/PureOnyx/Actors/` containers, with portrait thumbs from the game UI sprites (`assets/thumbs/`).
+- **Scenes** — gallery scenes (titles + cast) plus the `.unity` level scenes from the Addressables catalog.
+- **Animations** — clip keys from the game's Addressables `catalog.bin` plus clips read out of the converted rigs.
 
-## Data pipeline (GitHub Actions)
+Current counts: 46 characters, 42 3D models, 265 playable clips, 102 scenes, 2723 animation names.
 
-| Workflow | Job |
+4 characters have no model in the game files: `malise`, `mechdog`, `mrblack`, `splicergrenadier`.
+5 model characters have no clips in the build: `wormsmall`, `spiderthinelite`, `splicerrunt`, `syndassassin`, `vioreaperelite`.
+
+## How the pipeline works (GitHub Actions)
+
+| Workflow | What it does |
 | --- | --- |
-| `dump.yml` | Full AssetStudioModCLI dump (textures, sprites, audio, text, monoBehaviour, animator, models) → release `dump-<version>` |
-| `models.yml` | Animator + splitObjects FBX export on ubuntu-24.04 (needs `libxml2.so.2` for `libAssetStudioFBXNative.so`) → release `models-<version>` |
-| `convert.yml` | Animator FBX → GLB (FBX2glTF) → release `assets-<version>` |
-| `site.yml` | Downloads a dump release, mines `catalog.bin`, extracts the DB, builds thumbs, builds `data/catalog.json`, commits `assets/ data/` to `main` |
-| `pages.yml` | Deploys `main` to GitHub Pages |
+| `dump.yml` | AssetStudioModCLI dump of the game bundles (textures, sprites, audio, text, monoBehaviour, animator, models) → release `dump-0.150.0` |
+| `models.yml` / `models2.yml` | FBX export on ubuntu-24.04 (`libxml2.so.2` needed by `libAssetStudioFBXNative.so`) → release `models-0.150.0` |
+| `convert.yml` | Character FBX → GLB (FBX2glTF), then dumb-simple optimize → commit `assets/glb/` (replaced later by `slim.yml`) |
+| `clips.yml` | Dumps `AnimationClip` JSON, packs compact tracks (`tools/anim_pack.py`), retargets Unity→glTF (`tools/anim_build.py`) and commits sidecars `assets/anim/<glb>.json` + `assets/anim/index.json` (27 MB, 29 GLBs with clips) |
+| `slim.yml` | Restores the original GLBs from `1e3cc6e`, drops duplicate mesh copies (`tools/glb_dedupe.mjs`), then `gltf-transform optimize --compress draco --texture-compress webp --texture-size 1024`. Onyx 90 MB → 10.9 MB; all GLBs 256 MB → 69 MB |
+| `site.yml` | Mines `catalog.bin`, extracts the game DB, builds thumbs and writes `data/catalog.json` + `data/onyx_index.json` |
+| `push.yml` | Small helper: commits one base64+gzip file (used for quick frontend edits) |
+| `pages.yml` | On push to `main` (or manual dispatch): stages only `index.html`, `app.js`, `views.js`, `viewer.js`, `style.css`, `data/`, `assets/glb`, `assets/anim`, `assets/thumbs`, checks catalog references and base paths, uploads the artifact and deploys to GitHub Pages |
 
-Tools (`tools/`): `dump.sh`, `manifest.py`, `onyx_db.py`, `catalog_bin.py`, `pick_thumbs.py`, `catalog.py`, `fbx2glb.sh`. Docs in `docs/`.
+Frontend files:
+- `app.js` — core, router, mount, transport, search/filter.
+- `views.js` — home, characters, character, scenes, scene, animations, animation, about.
+- `viewer.js` — three.js viewer: GLB lazily loaded on character pages only, spinner with file name, fail message naming the file, sidecar clip builder, robust framing, Draco decoder from jsDelivr.
+- `style.css`, `index.html`.
+
+Tools (`tools/`): `dump.sh`, `manifest.py`, `onyx_db.py`, `catalog_bin.py`, `pick_thumbs.py`, `catalog.py`, `fbx2glb.sh`, `glb_link.py`, `glb_dedupe.mjs`, `anim_pack.py`, `anim_build.py`.
+
+## Run locally
+
+```sh
+python3 -m http.server 3000      # then open http://localhost:3000/
+# or: node server.js              # port $PORT, default 8080
+# or: docker build -t pure-onyx-site . && docker run -p 8080:8080 pure-onyx-site
+```
+
+The viewer pulls three.js and the Draco decoder from jsDelivr; models and clips come from this repo.
 
 ## Sources
 
