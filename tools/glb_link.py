@@ -39,6 +39,8 @@ GLB_MAP = {
     "syndassassin": ["syndassassin"],
     "syndgirl": ["syndicategirl"],
     "syndgirlphantom": ["syndicateassassin"],
+    "semi": ["semi", "musclelady"],
+    "helicoptergundrone": ["helidrone"],
 }
 
 
