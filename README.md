@@ -1,24 +1,34 @@
-# pure-onyx-site
+# PURE ONYX 1:1
 
-Pure Onyx **1:1** — a site that mirrors the game whole: every scene, every character, every model, every animation, straight from the game files (Unity, Eromancer).
+Every scene, every character, every model, every animation — straight from the game files (Pure Onyx PC builds, target **v0.150.0**).
 
-Status: scaffold. Dump pipeline ready; the catalog fills in from the dump.
+## View
 
-## Layout
+- **GitHub Pages**: https://coolsbiii.github.io/pure-onyx-site/ (after enabling Settings → Pages → Source: GitHub Actions; the `pages` workflow deploys `main`).
+- **FreeMilk / Docker**: `Dockerfile` + zero-dependency `server.js` (port `$PORT`, default 8080).
+- **Local**: `python3 -m http.server 3000` in this folder, then open http://localhost:3000/ — or `node server.js`.
 
-- `index.html`, `app.js`, `viewer.js`, `style.css` — static SPA (hash routes `#/characters`, `#/scenes`, `#/animations`, `#/about`), three.js GLB viewer with clip playback.
-- `data/catalog.json` — the catalog the site renders (characters / scenes / animations, linked by id).
-- `tools/dump.sh` — full AssetStudioModCLI v0.20.0 pass over a Pure Onyx PC build: info, textures, sprites, audio, text, monoBehaviour, Animator FBX (rig + clips), split-object models.
-- `tools/manifest.py` — first-pass manifest of a dump (`manifest.json`).
-- `.github/workflows/dump.yml` — Actions: download zip(s), unzip, dump, manifest, pack + upload to release `dump-<version>`.
+Routes (hash): `#/characters`, `#/character?id=<id>`, `#/scenes`, `#/scene?id=<id>`, `#/animations`, `#/animation?id=<id>`, `#/about`.
 
-## Run a dump
+## What is in the catalog (`data/catalog.json`)
 
-Actions → `dump` → set `version` and `zip_urls` (space separated; split parts in order are fine) → run.
+- **Characters** — game DB actors (`DBActor` records from the monoBehaviour dump: display names like *High Judge Marduk*, *Street Lord Wraxe*, *Bat Bunny*, *FK-Doll*) merged with the `Assets/PureOnyx/Actors/<group>/<Name>` containers; portrait thumbs from the game's UI sprites (`assets/thumbs/`).
+- **Scenes** — real gallery scenes (`DB` entries with display titles and cast resolved from `DBSexScene.compatName`), plus the `.unity` level scenes from the Addressables catalog.
+- **Animations** — clip keys from the game's Addressables `catalog.bin` (`.anim` table + H-anim containers) and clips read out of converted rig GLBs.
 
-Output lands on release `dump-<version>`: `report.txt`, `info.txt`, `manifest.json`, `logs.tar`, and `<stage>.tar.part-*` archives.
+## Data pipeline (GitHub Actions)
 
-## Target builds
+| Workflow | Job |
+| --- | --- |
+| `dump.yml` | Full AssetStudioModCLI dump (textures, sprites, audio, text, monoBehaviour, animator, models) → release `dump-<version>` |
+| `models.yml` | Animator + splitObjects FBX export on ubuntu-24.04 (needs `libxml2.so.2` for `libAssetStudioFBXNative.so`) → release `models-<version>` |
+| `convert.yml` | Animator FBX → GLB (FBX2glTF) → release `assets-<version>` |
+| `site.yml` | Downloads a dump release, mines `catalog.bin`, extracts the DB, builds thumbs, builds `data/catalog.json`, commits `assets/ data/` to `main` |
+| `pages.yml` | Deploys `main` to GitHub Pages |
 
-- 0.142.0 baseline: `https://files.apktodo.store/PURE-ONYX-v0.142.0-PC.zip`
-- 0.150.0: Olivia's upload.
+Tools (`tools/`): `dump.sh`, `manifest.py`, `onyx_db.py`, `catalog_bin.py`, `pick_thumbs.py`, `catalog.py`, `fbx2glb.sh`. Docs in `docs/`.
+
+## Sources
+
+- Game files: `Coolsbiii/Project-v1` → `PURE ONYX_0.150.0/` (Git LFS).
+- Baseline: 0.142.0 PC zip dump (release `dump-0.142.0`).
