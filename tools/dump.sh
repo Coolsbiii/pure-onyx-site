@@ -1,38 +1,34 @@
 #!/usr/bin/env bash
 # Full asset dump of a Pure Onyx PC build with AssetStudioModCLI.
-# Env: INPUT = AssetStudio input path(s), ';'-separated (default: DATA)
-#      DATA = path to the <game>_Data dir, ASCLI = AssetStudioModCLI command line,
+# Env: DATA = path to the <game>_Data dir, ASCLI = AssetStudioModCLI command line,
 #      OUT = output root (default: out), VERSION = version label for the report.
-# Pure Onyx 0.150+ is Addressables-based: the bulk of assets live in StreamingAssets/aa
-# bundles, so the workflow passes "$DATA;.../StreamingAssets/aa/StandaloneWindows64" as INPUT.
 # Every stage is tolerant: a failing stage records its rc and the run continues,
 # so one bad asset type never loses the rest of the dump.
 set -uo pipefail
 
 : "${DATA:?DATA is required}"
 : "${ASCLI:?ASCLI is required}"
-INPUT="${INPUT:-$DATA}"
 OUT="${OUT:-out}"
 VERSION="${VERSION:-unknown}"
 mkdir -p "$OUT"
 
 read -r -a AS <<< "$ASCLI"
 
-# run_stage <name> <args...>: run AssetStudioModCLI on INPUT, log to $OUT/log-<name>.txt.
+# run_stage <name> <args...>: run AssetStudioModCLI on DATA, log to $OUT/log-<name>.txt.
 # rc goes to $OUT/rc-<name>; the function never aborts the dump.
 run_stage() {
   local name="$1"; shift
-  echo "=== stage $name"
-  "${AS[@]}" "$INPUT" "$@" > "$OUT/log-$name.txt" 2>&1
+  echo "=== stage $name start $(date -u +%T)"
+  "${AS[@]}" "$DATA" "$@" > "$OUT/log-$name.txt" 2>&1
   local rc=$?
   echo "$rc" > "$OUT/rc-$name"
-  echo "stage $name rc=$rc"
+  echo "stage $name rc=$rc end $(date -u +%T)"
   return 0
 }
 
 # info: counts of every exportable asset type. First thing to read after a run.
 echo "=== stage info"
-"${AS[@]}" "$INPUT" -m info --load-all > "$OUT/info.txt" 2>&1
+"${AS[@]}" "$DATA" -m info --load-all > "$OUT/info.txt" 2>&1
 echo "$?" > "$OUT/rc-info"
 echo "stage info rc=$(cat "$OUT/rc-info")"
 
@@ -43,7 +39,7 @@ run_stage sprite -t sprite --image-format png -o "$OUT/sprite"
 # Audio, strings/data tables, serialized components.
 run_stage audio -t audio -o "$OUT/audio"
 run_stage textAsset -t textAsset -o "$OUT/text"
-run_stage monoBehaviour -t monoBehaviour -o "$OUT/mono"
+run_stage monoBehaviour -t monoBehaviour --assembly-folder "$DATA/Managed" -o "$OUT/mono"
 
 # Animator assets: one FBX per rig with its bound AnimationClips.
 run_stage animator -m animator --fbx-scale-factor 1 --fbx-dump-materials -o "$OUT/animator"
@@ -57,7 +53,6 @@ find "$OUT/tex2d" -maxdepth 2 -name '*.xml' -exec cp {} "$OUT/assets_info.xml" \
 {
   echo "version=$VERSION"
   echo "data=$DATA"
-  echo "input=$INPUT"
   echo "date=$(date -u +%FT%TZ)"
   echo "--- size by stage"
   du -sh "$OUT"/* 2>/dev/null
@@ -71,6 +66,12 @@ find "$OUT/tex2d" -maxdepth 2 -name '*.xml' -exec cp {} "$OUT/assets_info.xml" \
   for f in "$OUT"/rc-*; do
     [ -f "$f" ] || continue
     echo "$(basename "$f" rc-)=$(cat "$f")"
+  done
+  echo "--- hot stage logs (tail)"
+  for f in "$OUT"/log-info.txt "$OUT"/log-tex2d.txt "$OUT"/log-animator.txt "$OUT"/log-models.txt; do
+    [ -f "$f" ] || continue
+    echo "### $(basename "$f") ($(wc -c < "$f") bytes)"
+    tail -n 20 "$f"
   done
   echo "--- info.txt"
   cat "$OUT/info.txt"

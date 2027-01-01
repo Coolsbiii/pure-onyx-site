@@ -22,7 +22,7 @@ permissions:
 jobs:
   dump:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
 
@@ -35,7 +35,19 @@ jobs:
           haskell: true
           docker-images: true
           large-packages: true
-          swap-storage: true
+          swap-storage: false # swap is set up by the next step
+
+      - name: Swap (16 GB)
+        run: |
+          set -e
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          sudo fallocate -l 16G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile > /dev/null
+          sudo swapon /swapfile
+          free -h
+          df -h /
 
       - name: Get game (zip)
         if: inputs.git_repo == ''
@@ -140,7 +152,10 @@ jobs:
               --notes "AssetStudioModCLI dump of Pure Onyx ${VERSION}: textures, sprites, audio, text, monoBehaviour, Animator FBX, split models."
           cp out/report.txt report.txt
           cp out/info.txt info.txt
-          gh release upload "$TAG" report.txt info.txt manifest.json --clobber --repo "$GITHUB_REPOSITORY"
+          cp out/assets_info.xml assets_info.xml 2>/dev/null || true
+          DOCS="report.txt info.txt manifest.json"
+          [ -f assets_info.xml ] && DOCS="$DOCS assets_info.xml"
+          gh release upload "$TAG" $DOCS --clobber --repo "$GITHUB_REPOSITORY"
           mkdir -p packed
           for d in out/*/; do
             [ -d "$d" ] || continue
@@ -149,7 +164,7 @@ jobs:
             tar -C out -cf - "$name" | split -b 1800M - "packed/${name}.tar.part-"
             rm -rf "$d"
           done
-          tar -C out -cf packed/logs.tar log-*.txt rc-* 2>/dev/null || true
+          ( cd out && tar -cf ../packed/logs.tar log-*.txt rc-* 2>/dev/null ) || true
           for f in packed/*; do
             [ -f "$f" ] || continue
             gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
@@ -165,4 +180,5 @@ jobs:
             report.txt
             info.txt
             manifest.json
+            assets_info.xml
           if-no-files-found: warn
