@@ -2,7 +2,7 @@
 """Link converted GLB model files into data/catalog.json characters.
 
 Usage:
-  python3 tools/glb_link.py data/catalog.json glb_dir [--base URL]
+  python3 tools/glb_link.py data/catalog.json glb_dir [--base URL] [--reset]
 
 For each <stem>.glb the character is resolved:
   1. GLB_MAP (normalized stem -> character ids; shared models, renamed models)
@@ -80,6 +80,7 @@ def main(argv=None):
     ap.add_argument("catalog", help="path to data/catalog.json (updated in place)")
     ap.add_argument("glbs", help="dir with converted .glb files")
     ap.add_argument("--base", default="", help="URL prefix in front of each GLB file name")
+    ap.add_argument("--reset", action="store_true", help="clear existing character glb links before linking")
     args = ap.parse_args(argv)
 
     with open(args.catalog, encoding="utf-8") as f:
@@ -91,6 +92,10 @@ def main(argv=None):
             nk = norm(k)
             if nk:
                 by.setdefault(nk, c["id"])
+
+    if args.reset:
+        for c in chars.values():
+            c["glb"] = ""
 
     files = []
     if os.path.isdir(args.glbs):
