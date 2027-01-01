@@ -1,14 +1,16 @@
 // Minimal three.js GLB viewer: one model, real game clips from a sidecar JSON,
-// play / pause / speed / seek.
+// play / pause / speed / seek. Shows a spinner while the GLB downloads and a
+// clear message naming the file if it fails.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+const baseName = (p) => String(p || '').split('/').pop();
 // Same rule as THREE.PropertyBinding.sanitizeNodeName (GLTFLoader applies it to node names).
 const sanitizeNode = (s) => String(s).replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
 
-function decodeInt16(b64, size) {
+function decodeInt16(b64) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -18,7 +20,7 @@ function decodeInt16(b64, size) {
   return out;
 }
 
-function decodeFloat32(b64, size) {
+function decodeFloat32(b64) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -43,15 +45,27 @@ function makeClip(rec, model) {
     else if (prop === 'position') tracks.push(new THREE.VectorKeyframeTrack(nm + '.position', times, values));
     else tracks.push(new THREE.VectorKeyframeTrack(nm + '.scale', times, values));
   };
-  for (const [node, b64] of rec.rot || []) add(node, 'quaternion', decodeInt16(b64, 4));
-  for (const [node, b64] of rec.pos || []) add(node, 'position', decodeFloat32(b64, 3));
-  for (const [node, b64] of rec.scale || []) add(node, 'scale', decodeFloat32(b64, 3));
-  if (!tracks.length) return null;
+  for (const [node, b64] of rec.rot || []) add(node, 'quaternion', decodeInt16(b64));
+  for (const [node, b64] of rec.pos || []) add(node, 'position', decodeFloat32(b64));
+  for (const [node, b64] of rec.scale || []) add(node, 'scale', decodeFloat32(b64));
+  if (!tracks.length || !bound) return null;
   const clip = new THREE.AnimationClip(rec.name, dur, tracks);
   return { clip, bound, loop: !!rec.loop, dur };
 }
 
 export function mountViewer(el, { url, animFile = null, clip = null, onReady = null, onTick = null } = {}) {
+  // Spinner overlay: a slow model must never look like a dead page.
+  const spin = document.createElement('div');
+  spin.className = 'vspin';
+  const ring = document.createElement('i');
+  const spinTxt = document.createElement('span');
+  spinTxt.textContent = 'loading ' + baseName(url) + '…';
+  spin.appendChild(ring);
+  spin.appendChild(spinTxt);
+  el.appendChild(spin);
+  const setSpin = (t) => { spinTxt.textContent = t; };
+  const hideSpin = () => { if (spin.parentNode) spin.remove(); };
+
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -63,12 +77,18 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   camera.position.set(0, 1.4, 3.6);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.minDistance = 0.6;
+  controls.maxDistance = 30;
   controls.target.set(0, 0.9, 0);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 2.2));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x36364a, 2.3));
+  const key = new THREE.DirectionalLight(0xffffff, 2.3);
   key.position.set(2.5, 4, 3);
   scene.add(key);
+  const fill = new THREE.DirectionalLight(0xcfd6ff, 1.1);
+  fill.position.set(-3, 2, -2.5);
+  scene.add(fill);
   const grid = new THREE.GridHelper(10, 20, 0x2a2a33, 0x1c1c22);
   scene.add(grid);
 
@@ -76,7 +96,6 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   let mixer = null;
   let actions = new Map();
   let current = null;
-  let currentLoop = true;
   let speed = 1;
   let ready = false;
 
@@ -102,7 +121,6 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       next.timeScale = speed;
       next.play();
       current = next;
-      currentLoop = next.loop !== THREE.LoopOnce;
       return true;
     },
     toggle() {
@@ -139,6 +157,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       draco.dispose();
       if (mixer) mixer.stopAllAction();
       renderer.dispose();
+      hideSpin();
       el.innerHTML = '';
     },
   };
@@ -186,13 +205,12 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       model.position.y += (size.y * s) / 2;
       const top = size.y * s;
       controls.target.set(0, top / 2, 0);
-      camera.position.set(0, Math.max(1.2, top * 0.9), Math.max(2.6, top * 1.8));
+      const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
+      const fit = aspect < 1.05 ? 1.05 / Math.max(0.55, aspect) : 1;
+      camera.position.set(0, Math.max(1.1, top * 0.85), Math.max(2.6, top * 1.7, 1.1) * fit);
+      camera.lookAt(controls.target);
 
       // Clips baked into the GLB itself (none so far) plus the sidecar JSON.
-      const inline = [];
-      for (const c of gltf.animations) {
-        inline.push({ name: c.name, dur: c.duration, n: 2, loop: true, rot: [], pos: [] });
-      }
       mixer = new THREE.AnimationMixer(model);
       actions = new Map();
       for (const c of gltf.animations) {
@@ -205,31 +223,33 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       if (animFile) {
         try {
           const res = await fetch(animFile, { cache: 'no-store' });
-          if (res.ok) {
-            const data = await res.json();
-            const infos = [];
-            for (const rec of data.clips || []) infos.push(rec);
-            addClips(infos, model);
-            el.dataset.clips = String(api.clips.length);
-          }
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          addClips(data.clips || [], model);
         } catch (e) {
-          // Sidecar missing or bad: the page says there are no playable clips.
+          // Sidecar missing or bad: name the file so the page can say so.
+          el.dataset.animError = baseName(animFile);
         }
+        el.dataset.clips = String(api.clips.length);
       } else if (api.clips.length) {
         api.play(clip && actions.has(clip) ? clip : api.clips[0]);
       }
       ready = true;
+      hideSpin();
       el.dataset.ready = '1';
       if (onReady) onReady(api);
     },
-    undefined,
+    (ev) => {
+      if (ev && ev.total) setSpin('loading ' + baseName(url) + ' ' + Math.round((ev.loaded / ev.total) * 100) + '%');
+      else if (ev && ev.loaded) setSpin('loading ' + baseName(url) + ' ' + (ev.loaded / 1048576).toFixed(1) + ' MB');
+    },
     (err) => {
       const msg = String((err && err.message) || err || 'load failed');
       el.dataset.error = msg;
-      // Visible error inside the viewer area; textContent keeps it injection-safe.
+      hideSpin();
       const p = document.createElement('p');
       p.className = 'err';
-      p.textContent = 'model failed to load: ' + msg;
+      p.textContent = 'model failed to load: ' + baseName(url) + ' — ' + msg;
       el.appendChild(p);
       if (onReady) onReady(api);
     }
