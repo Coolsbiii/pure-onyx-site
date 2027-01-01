@@ -19,6 +19,9 @@ on:
       do_commit:
         description: Commit assets/anim back to main (1 = yes)
         default: '1'
+      from_release:
+        description: '1 = skip the dump and reuse packs from release clips-<version>'
+        default: '0'
 
 permissions:
   contents: write
@@ -42,6 +45,7 @@ jobs:
           swap-storage: true
 
       - name: Get game bundles (git-lfs)
+        if: inputs.from_release != '1'
         env:
           REPO: ${{ inputs.git_repo }}
           SUB: ${{ inputs.git_path }}
@@ -60,6 +64,7 @@ jobs:
           df -h /
 
       - name: AssetStudioModCLI
+        if: inputs.from_release != '1'
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::clips-2 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
@@ -80,6 +85,7 @@ jobs:
           ls asc | head
 
       - name: Dump + pack AnimationClips per bundle
+        if: inputs.from_release != '1'
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::clips-3 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
@@ -108,6 +114,19 @@ jobs:
           print('rigs', sorted(rigs.items(), key=lambda kv:-kv[1])[:40])
           EOF
 
+      - name: Download packed clips from release
+        if: inputs.from_release == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh release download "clips-${VERSION}" --repo "$GITHUB_REPOSITORY" -p clips-raw.tar.gz -D dl --clobber
+          tar -xzf dl/clips-raw.tar.gz
+          echo "packs: $(ls packs/*.json | grep -v _meta | wc -l)"
+          python3 -c "import json;m=json.load(open('packs/_meta.json'));print('meta',len(m),'clips MB',round(sum(x['bytes'] for x in m)/1e6,1))"
+
       - name: Build per-model sidecars
         run: |
           set -euo pipefail
@@ -119,6 +138,7 @@ jobs:
           du -sh assets/anim
 
       - name: Save packed clips + index to release
+        if: inputs.from_release != '1'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
