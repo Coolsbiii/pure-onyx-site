@@ -1,14 +1,14 @@
 {
-  "version": "0.142.0",
-  "generated": "2027-01-01T03:55:47Z",
-  "source_zip": "Coolsbiii/Project-v1 PURE ONYX_0.142.0",
+  "version": "0.150.0",
+  "generated": "2027-01-01T04:12:11Z",
+  "source_zip": "Coolsbiii/Project-v1 PURE ONYX_0.150.0",
   "counts": {
-    "characters": 35,
-    "scenes": 87,
+    "characters": 46,
+    "scenes": 102,
     "animations": 2723
   },
   "coverage": {
-    "files": 16700,
+    "files": 19841,
     "stages": [
       "audio",
       "mono",
@@ -18,15 +18,15 @@
     ],
     "character_sources": {
       "animator_rigs": 0,
-      "actors_containers": 2383,
-      "db_actors": 31
+      "actors_containers": 2916,
+      "db_actors": 36
     },
     "db": {
-      "actors": 31,
-      "gallery_scenes": 70,
-      "sexscene_defs": 100,
-      "items": 74,
-      "db_text": 606
+      "actors": 36,
+      "gallery_scenes": 85,
+      "sexscene_defs": 122,
+      "items": 87,
+      "db_text": 875
     },
     "index": {
       "scenes": 17,
@@ -42,17 +42,43 @@
       ]
     },
     "cast": {
-      "gallery_scenes": 70,
-      "with_cast": 70,
+      "gallery_scenes": 85,
+      "with_cast": 85,
       "unresolved": []
     },
     "glbs": 0,
     "glb_errors": [],
     "notes": [
-      "thumbs: 28/35 characters have a thumb"
+      "thumbs: 36/46 characters have a thumb"
     ]
   },
   "characters": [
+    {
+      "id": "balldrone-2",
+      "name": "Ball Drone",
+      "asset": "BallDrone",
+      "title": "Ball Drone",
+      "description": "",
+      "kind": "character",
+      "role": "",
+      "glb": "",
+      "thumb": "assets/thumbs/balldrone.png",
+      "animations": [],
+      "scenes": []
+    },
+    {
+      "id": "balldrone",
+      "name": "BallDrone",
+      "asset": "BallDrone",
+      "title": "",
+      "description": "",
+      "kind": "enemy",
+      "role": "Enemies",
+      "glb": "",
+      "thumb": "assets/thumbs/balldrone.png",
+      "animations": [],
+      "scenes": []
+    },
     {
       "id": "bunnybat",
       "name": "Bat Bunny",
@@ -68,6 +94,7 @@
         "bunnybatvsbunnybladefutapolesex",
         "bunnybatvsvioreaper2x",
         "bunnybatvsvioreaper3x",
+        "bunnybatvssemi",
         "bunnybatvsvioreaper",
         "bunnybladefutavsbunnybatblowjob",
         "onyxvsbatandbladebunnies"
@@ -100,6 +127,7 @@
       "scenes": [
         "bunnybladefemalevsvioreaper2x",
         "bunnybladefemalevsvioreaper3x",
+        "bunnybladefemalevssemi",
         "bunnybladefemalevsvioreaper",
         "onyxvsbatandbladebunnies"
       ]
@@ -119,6 +147,7 @@
         "bunnybatvsbunnybladefutapolesex",
         "bunnybladefutavsvioreaper2x",
         "bunnybladefutavsbunnybatblowjob",
+        "bunnybladefutavssemi",
         "bunnybladefutavsvioreaper",
         "onyxvsbatandbladebunnies"
       ]
@@ -189,6 +218,7 @@
         "restraintdisks-restraintdisksdk"
       ],
       "scenes": [
+        "dkdollfemalevsbrutefjbj",
         "dkdollfemalevsbrutelift",
         "dkdollfemalevspolicebossdowntime",
         "dkdollfemalevspolicebossfacetime",
@@ -214,6 +244,19 @@
         "dkdollfutavspolicebosshangtime",
         "dkdollfutavsthuglift"
       ]
+    },
+    {
+      "id": "dkdoll",
+      "name": "DKDoll",
+      "asset": "DKDoll",
+      "title": "",
+      "description": "",
+      "kind": "enemy",
+      "role": "Enemies",
+      "glb": "",
+      "thumb": "assets/thumbs/dkdoll.png",
+      "animations": [],
+      "scenes": []
     },
     {
       "id": "femcop",
@@ -254,6 +297,7 @@
         "restraintdisks-restraintdisksfkd"
       ],
       "scenes": [
+        "fkdollvsbrutefjbj",
         "fkdollvsbrutelift",
         "fkdollvsbruterail",
         "fkdollvspolicebossdowntime",
@@ -291,7 +335,10 @@
       "glb": "",
       "thumb": "assets/thumbs/helidrone.png",
       "animations": [],
-      "scenes": []
+      "scenes": [
+        "onyxvshelidrone2x",
+        "onyxvshelidrone"
+      ]
     },
     {
       "id": "policeboss",
@@ -366,19 +413,6 @@
       "scenes": []
     },
     {
-      "id": "balldrone",
-      "name": "Mech Satellite",
-      "asset": "BallDrone",
-      "title": "Mech Satellite",
-      "description": "",
-      "kind": "character",
-      "role": "",
-      "glb": "",
-      "thumb": "",
-      "animations": [],
-      "scenes": []
-    },
-    {
       "id": "mechdog",
       "name": "MechDog",
       "asset": "MechDog",
@@ -433,6 +467,7 @@
         "restraintdisks-restraintdisks"
       ],
       "scenes": [
+        "onyxvshelidrone2x",
         "onyxvsmalecops2xfootjob",
         "onyxvsvioreaper2x",
         "onyxvsghoul3x",
@@ -446,23 +481,58 @@
         "onyxvscharger",
         "onyxvsfemcop",
         "onyxvsfemcopandcop",
+        "onyxvshelidrone",
         "onyxvsmalecops",
         "onyxvspolicebossdowntime",
         "onyxvspolicebossfacetime",
         "onyxvspolicebosshammertime",
         "onyxvspolicebosshangtime",
+        "onyxvspreyboyfat",
+        "onyxvssplicerruntrodeo",
+        "onyxvssplicerruntromping",
         "onyxvssemionground",
+        "onyxvsspindlemorpha",
+        "onyxvsspindlemorphb",
         "onyxvslooter",
         "onyxvssplicerthug",
         "onyxvssplicerthugandrunt",
         "onyxvssyndgirloverload",
         "onyxvssyndgirlphantom",
         "onyxvssyndgirlphantomb",
-        "onyxvsspiderthick",
+        "onyxvstyrantula",
         "onyxvsvioreaper",
         "onyxvsvioreaperlarva2x",
         "onyxvswraxelift",
         "onyxvswraxestanding"
+      ]
+    },
+    {
+      "id": "preyboycowl",
+      "name": "PreyBoy Cowl",
+      "asset": "PreyBoyCowl",
+      "title": "PreyBoy Cowl",
+      "description": "",
+      "kind": "character",
+      "role": "",
+      "glb": "",
+      "thumb": "",
+      "animations": [],
+      "scenes": []
+    },
+    {
+      "id": "preyboyfat",
+      "name": "PreyBoy Thumper",
+      "asset": "PreyBoyFat",
+      "title": "PreyBoy Thumper",
+      "description": "",
+      "kind": "character",
+      "role": "",
+      "glb": "",
+      "thumb": "",
+      "animations": [],
+      "scenes": [
+        "onyxvspreyboyfat",
+        "ringgirlvspreyboyfat"
       ]
     },
     {
@@ -486,6 +556,7 @@
         "ringgirlvsbrutebearhug",
         "ringgirlvsbrutelift1",
         "ringgirlvscharger",
+        "ringgirlvspreyboyfat",
         "ringgirlvsthug"
       ]
     },
@@ -501,6 +572,9 @@
       "thumb": "",
       "animations": [],
       "scenes": [
+        "bunnybatvssemi",
+        "bunnybladefutavssemi",
+        "bunnybladefemalevssemi",
         "onyxvssemionground"
       ]
     },
@@ -514,6 +588,35 @@
       "role": "Enemies",
       "glb": "",
       "thumb": "assets/thumbs/spiderthin.png",
+      "animations": [],
+      "scenes": [
+        "onyxvsspindlemorpha",
+        "onyxvsspindlemorphb"
+      ]
+    },
+    {
+      "id": "spiderthinelite",
+      "name": "Spindlemorph Elite",
+      "asset": "SpiderThinElite",
+      "title": "Spindlemorph Elite",
+      "description": "",
+      "kind": "character",
+      "role": "",
+      "glb": "",
+      "thumb": "",
+      "animations": [],
+      "scenes": []
+    },
+    {
+      "id": "splicerbiker-2",
+      "name": "Splicer Biker",
+      "asset": "SplicerBiker",
+      "title": "Splicer Biker",
+      "description": "",
+      "kind": "character",
+      "role": "",
+      "glb": "",
+      "thumb": "assets/thumbs/splicerbiker.png",
       "animations": [],
       "scenes": []
     },
@@ -530,8 +633,10 @@
       "animations": [],
       "scenes": [
         "dkdollfutavsbrutelift",
+        "dkdollfemalevsbrutefjbj",
         "dkdollfemalevsbrutelift",
         "femcopvsbrutebearhug",
+        "fkdollvsbrutefjbj",
         "fkdollvsbrutelift",
         "fkdollvsbruterail",
         "fkdollvssplicerwalltrain",
@@ -556,6 +661,19 @@
         "fkdollvssplicerwalltrain",
         "onyxvslooter"
       ]
+    },
+    {
+      "id": "splicerbiker",
+      "name": "SplicerBiker",
+      "asset": "SplicerBiker",
+      "title": "",
+      "description": "",
+      "kind": "enemy",
+      "role": "Enemies",
+      "glb": "",
+      "thumb": "assets/thumbs/splicerbiker.png",
+      "animations": [],
+      "scenes": []
     },
     {
       "id": "splicergrenadier",
@@ -585,6 +703,8 @@
         "fkdollvsrunthj",
         "fkdollvssplicerwalltrain",
         "onyxvssplicerchainandrunt",
+        "onyxvssplicerruntrodeo",
+        "onyxvssplicerruntromping",
         "onyxvssplicerthugandrunt"
       ]
     },
@@ -628,8 +748,36 @@
         "femcopvswraxelift",
         "femcopvswraxestanding",
         "onyxvswraxelift",
-        "onyxvswraxestanding"
+        "onyxvswraxestanding",
+        "syndgirlvswraxelift1",
+        "syndgirlvswraxestanding"
       ]
+    },
+    {
+      "id": "syndassassin",
+      "name": "SyndAssassin",
+      "asset": "SyndAssassin",
+      "title": "",
+      "description": "",
+      "kind": "enemy",
+      "role": "Enemies",
+      "glb": "",
+      "thumb": "assets/thumbs/syndassassin.png",
+      "animations": [],
+      "scenes": []
+    },
+    {
+      "id": "syndicateassassin",
+      "name": "Syndicate Assassin",
+      "asset": "SyndicateAssassin",
+      "title": "Syndicate Assassin",
+      "description": "",
+      "kind": "character",
+      "role": "",
+      "glb": "",
+      "thumb": "",
+      "animations": [],
+      "scenes": []
     },
     {
       "id": "syndicategirl",
@@ -649,8 +797,36 @@
       "scenes": [
         "onyxvssyndgirloverload",
         "onyxvssyndgirlphantom",
-        "onyxvssyndgirlphantomb"
+        "onyxvssyndgirlphantomb",
+        "syndgirlvswraxelift1",
+        "syndgirlvswraxestanding"
       ]
+    },
+    {
+      "id": "syndpreyboycowl",
+      "name": "SyndPreyBoyCowl",
+      "asset": "SyndPreyBoyCowl",
+      "title": "",
+      "description": "",
+      "kind": "enemy",
+      "role": "Enemies",
+      "glb": "",
+      "thumb": "assets/thumbs/syndpreyboycowl.png",
+      "animations": [],
+      "scenes": []
+    },
+    {
+      "id": "syndpreyboyfat",
+      "name": "SyndPreyBoyFat",
+      "asset": "SyndPreyBoyFat",
+      "title": "",
+      "description": "",
+      "kind": "enemy",
+      "role": "Enemies",
+      "glb": "",
+      "thumb": "assets/thumbs/syndpreyboyfat.png",
+      "animations": [],
+      "scenes": []
     },
     {
       "id": "spiderthick",
@@ -664,7 +840,7 @@
       "thumb": "assets/thumbs/spiderfat.png",
       "animations": [],
       "scenes": [
-        "onyxvsspiderthick"
+        "onyxvstyrantula"
       ]
     },
     {
@@ -760,6 +936,21 @@
       "compat": "Bat Bunny + 3xVioreaper"
     },
     {
+      "id": "bunnybatvssemi",
+      "name": "Bat Bunny + Semi",
+      "kind": "gallery",
+      "asset": "BunnyBatVsSemi",
+      "description": "",
+      "characters": [
+        "bunnybat",
+        "semi"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
       "id": "bunnybatvsvioreaper",
       "name": "Bat Bunny + Vioreaper",
       "kind": "gallery",
@@ -808,6 +999,21 @@
       "compat": "Blade Bunny (Futa) + Bat Bunny Blowjob"
     },
     {
+      "id": "bunnybladefutavssemi",
+      "name": "Blade Bunny (Futa) + Semi",
+      "kind": "gallery",
+      "asset": "BunnyBladeFutaVsSemi",
+      "description": "",
+      "characters": [
+        "bunnybladefuta",
+        "semi"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
       "id": "bunnybladefutavsvioreaper",
       "name": "Blade Bunny (Futa) + Vioreaper",
       "kind": "gallery",
@@ -847,6 +1053,21 @@
       "characters": [
         "bunnybladefemale",
         "vioreaper"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
+      "id": "bunnybladefemalevssemi",
+      "name": "Blade Bunny + Semi",
+      "kind": "gallery",
+      "asset": "BunnyBladeFemaleVsSemi",
+      "description": "",
+      "characters": [
+        "bunnybladefemale",
+        "semi"
       ],
       "animations": [],
       "stage": "",
@@ -947,6 +1168,21 @@
       "preview": "",
       "thumb": "",
       "compat": "DK-Doll (Futa) + Thug Lift"
+    },
+    {
+      "id": "dkdollfemalevsbrutefjbj",
+      "name": "DK-Doll + Brute FJBJ",
+      "kind": "gallery",
+      "asset": "DKDollFemaleVsBruteFJBJ",
+      "description": "",
+      "characters": [
+        "splicerdkdollfemale",
+        "splicerbrute"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
     },
     {
       "id": "dkdollfemalevsbrutelift",
@@ -1151,6 +1387,22 @@
       "compat": "FemCop + Charger"
     },
     {
+      "id": "fkdollvsbrutefjbj",
+      "name": "FK-Doll + Brute FJBJ",
+      "kind": "gallery",
+      "asset": "FKDollVsBruteFJBJ",
+      "description": "",
+      "characters": [
+        "splicerfkdoll",
+        "splicerbrute"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": "",
+      "compat": "FK-Doll + Brute FJBJ"
+    },
+    {
       "id": "fkdollvsbrutelift",
       "name": "FK-Doll + Brute Lift",
       "kind": "gallery",
@@ -1280,6 +1532,22 @@
       "preview": "",
       "thumb": "",
       "compat": "FK-Doll + Splicers"
+    },
+    {
+      "id": "onyxvshelidrone2x",
+      "name": "Onyx + 2xHelidrone",
+      "kind": "gallery",
+      "asset": "OnyxVsHelidrone2x",
+      "description": "",
+      "characters": [
+        "onyx",
+        "helidrone"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": "",
+      "compat": "Onyx + 2xHelidrone"
     },
     {
       "id": "onyxvsmalecops2xfootjob",
@@ -1487,6 +1755,22 @@
       "thumb": ""
     },
     {
+      "id": "onyxvshelidrone",
+      "name": "Onyx + Helidrone",
+      "kind": "gallery",
+      "asset": "OnyxVsHelidrone",
+      "description": "",
+      "characters": [
+        "onyx",
+        "helidrone"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": "",
+      "compat": "Onyx + Helidrone"
+    },
+    {
       "id": "onyxvsmalecops",
       "name": "Onyx + Male Cops",
       "kind": "gallery",
@@ -1566,6 +1850,53 @@
       "compat": "Onyx + Police Boss Hang-Time"
     },
     {
+      "id": "onyxvspreyboyfat",
+      "name": "Onyx + Prey Boy Fat",
+      "kind": "gallery",
+      "asset": "OnyxVsPreyBoyFat",
+      "description": "",
+      "characters": [
+        "onyx",
+        "preyboyfat"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
+      "id": "onyxvssplicerruntrodeo",
+      "name": "Onyx + Runt Rodeo",
+      "kind": "gallery",
+      "asset": "OnyxVsSplicerRuntRodeo",
+      "description": "",
+      "characters": [
+        "onyx",
+        "splicerrunt"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": "",
+      "compat": "Onyx + Splicer Runt"
+    },
+    {
+      "id": "onyxvssplicerruntromping",
+      "name": "Onyx + Runt Romping",
+      "kind": "gallery",
+      "asset": "OnyxVsSplicerRuntRomping",
+      "description": "",
+      "characters": [
+        "onyx",
+        "splicerrunt"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": "",
+      "compat": "Onyx + Splicer Runt"
+    },
+    {
       "id": "onyxvssemionground",
       "name": "Onyx + Semi",
       "kind": "gallery",
@@ -1574,6 +1905,36 @@
       "characters": [
         "onyx",
         "semi"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
+      "id": "onyxvsspindlemorpha",
+      "name": "Onyx + Spindlemorph",
+      "kind": "gallery",
+      "asset": "OnyxVsSpindlemorphA",
+      "description": "",
+      "characters": [
+        "onyx",
+        "spiderthin"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
+      "id": "onyxvsspindlemorphb",
+      "name": "Onyx + Spindlemorph",
+      "kind": "gallery",
+      "asset": "OnyxVsSpindlemorphB",
+      "description": "",
+      "characters": [
+        "onyx",
+        "spiderthin"
       ],
       "animations": [],
       "stage": "",
@@ -1675,10 +2036,10 @@
       "compat": "Onyx + Syndicate Girl - Phantom B"
     },
     {
-      "id": "onyxvsspiderthick",
+      "id": "onyxvstyrantula",
       "name": "Onyx + Tyrantula",
       "kind": "gallery",
-      "asset": "OnyxVsSpiderThick",
+      "asset": "OnyxVsTyrantula",
       "description": "",
       "characters": [
         "onyx",
@@ -1687,7 +2048,8 @@
       "animations": [],
       "stage": "",
       "preview": "",
-      "thumb": ""
+      "thumb": "",
+      "compat": "Onyx + Tyrantula"
     },
     {
       "id": "onyxvsvioreaper",
@@ -1799,6 +2161,22 @@
       "compat": "Ring Girl + Charger"
     },
     {
+      "id": "ringgirlvspreyboyfat",
+      "name": "Ring Girl + Prey Boy Fat",
+      "kind": "gallery",
+      "asset": "RingGirlVsPreyBoyFat",
+      "description": "",
+      "characters": [
+        "ringgirl",
+        "preyboyfat"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": "",
+      "compat": "Ring Girl + PreyBoy Thumper Cowgirl"
+    },
+    {
       "id": "ringgirlvsthug",
       "name": "Ring Girl + Thug",
       "kind": "gallery",
@@ -1813,6 +2191,36 @@
       "preview": "",
       "thumb": "",
       "compat": "Ring Girl + Thug"
+    },
+    {
+      "id": "syndgirlvswraxelift1",
+      "name": "Syndicate Girl + Wraxe Lift",
+      "kind": "gallery",
+      "asset": "SyndGirlVsWraxeLift1",
+      "description": "",
+      "characters": [
+        "syndicategirl",
+        "splicerboss"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
+    },
+    {
+      "id": "syndgirlvswraxestanding",
+      "name": "Syndicate Girl + Wraxe Standing",
+      "kind": "gallery",
+      "asset": "SyndGirlVsWraxeStanding",
+      "description": "",
+      "characters": [
+        "syndicategirl",
+        "splicerboss"
+      ],
+      "animations": [],
+      "stage": "",
+      "preview": "",
+      "thumb": ""
     },
     {
       "id": "scene-animationgallery",
