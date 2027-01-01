@@ -1,0 +1,41 @@
+name: push
+
+# Tiny helper: commit one file from a gzip+base64 workflow input.
+# Used for files that are too big for the chat file-commit tool payload.
+on:
+  workflow_dispatch:
+    inputs:
+      path:
+        description: repo path to write
+        required: true
+      b64gz:
+        description: gzip+base64 of the file bytes
+        required: true
+      message:
+        description: commit message
+        default: Update file
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          B64: ${{ inputs.b64gz }}
+          P: ${{ inputs.path }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$P")"
+          printf '%s' "$B64" | base64 -d | gunzip > "$P"
+          ls -l "$P"
+          sha256sum "$P"
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add "$P"
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "${{ inputs.message }}"
+          git pull --rebase origin main || true
+          git push origin HEAD:main
+          echo "pushed $(git rev-parse --short HEAD)"
