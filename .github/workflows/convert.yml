@@ -35,24 +35,20 @@ jobs:
           swap-storage: true
 
       - name: Download models + extract character rigs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MT: ${{ inputs.models_tag }}
-          DIRS: ${{ inputs.model_dirs }}
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::convert-4 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          GH_TOKEN="${{ github.token }}" gh release view "${{ inputs.models_tag }}" --json assets -q '.assets[].name' > /tmp/assets.txt
           mkdir -p dl out glb glb_opt glb_commit
-          gh release view "$MT" --json assets -q '.assets[].name' > dl/assets.txt
-          cat dl/assets.txt
-          grep -E '^models\.tar\.part-' dl/assets.txt > dl/want.txt || true
+          grep -E '^models\.tar\.part-' /tmp/assets.txt > /tmp/want.txt || true
           while IFS= read -r n; do
             [ -n "$n" ] || continue
-            curl -fsSL --retry 3 -o "dl/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/$MT/$n"
+            curl -fsSL --retry 3 -o "dl/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/${{ inputs.models_tag }}/$n"
             echo "got $n $(stat -c%s "dl/$n")"
-          done < dl/want.txt
-          [ -s dl/models.tar.part-aa ] || { echo "no models.tar.part-* in $MT" >&2; exit 1; }
+          done < /tmp/want.txt
+          [ -s dl/models.tar.part-aa ] || { echo "::error::no models.tar.part-* in ${{ inputs.models_tag }}"; exit 1; }
           pats=()
-          IFS=';' read -r -a dirs <<< "$DIRS"
+          IFS=';' read -r -a dirs <<< "${{ inputs.model_dirs }}"
           for d in "${dirs[@]}"; do
             d="${d#"${d%%[![:space:]]*}"}"
             d="${d%"${d##*[![:space:]]}"}"
@@ -70,15 +66,17 @@ jobs:
       - name: FBX -> GLB
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::convert-5 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
           FBX_TIMEOUT=1500 MAX_FBX_MB=0 bash tools/fbx2glb.sh out/models glb
+          echo "glb raw: $(ls glb/*.glb | wc -l) files, $(du -sh glb | cut -f1)"
           ls -l glb | head -50
-          du -sh glb
           rm -rf out
 
       - name: Optimize GLB (draco + webp textures)
         run: |
           set -euo pipefail
-          npm install -g @gltf-transform/cli@4 > /dev/null 2>&1
+          trap 'rc=$?; echo "::error::convert-6 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          npm install -g @gltf-transform/cli@4 > /dev/null 2>&1 || echo "::warning::npm install -g @gltf-transform/cli failed"
           : > glb-report.txt
           echo "version=${{ inputs.version }}" >> glb-report.txt
           for f in glb/*.glb; do
@@ -91,6 +89,8 @@ jobs:
               cp "$f" "glb_opt/$n"
             fi
           done
+          n_opt=$(ls glb_opt/*.glb 2>/dev/null | wc -l)
+          echo "optimized: $n_opt files, $(du -sh glb_opt | cut -f1)"
           for f in glb_opt/*.glb; do
             [ -f "$f" ] || continue
             sz=$(stat -c%s "$f")
@@ -100,16 +100,25 @@ jobs:
             fi
             cp "$f" glb_commit/
           done
-          du -sh glb_commit
+          n_com=$(ls glb_commit/*.glb 2>/dev/null | wc -l)
+          echo "::notice::glb_opt=$n_opt glb_commit=$n_com $(du -sh glb_commit | cut -f1)"
+          [ "$n_com" -gt 0 ] || { echo "::error::no optimized GLB under 97MB to commit"; exit 1; }
+          ls -l glb_commit | head -60
           df -h /
 
       - name: Commit GLBs + link catalog
         run: |
           set -euo pipefail
+          trap 'rc=$?; echo "::error::convert-7 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          echo "glb_commit files: $(ls glb_commit/*.glb 2>/dev/null | wc -l)"
           mkdir -p assets/glb
-          rm -f assets/glb/*.glb assets/glb/_report.txt
-          cp glb_commit/*.glb assets/glb/
+          find assets/glb -maxdepth 1 -name '*.glb' -delete || true
+          for f in glb_commit/*.glb; do
+            [ -f "$f" ] || continue
+            cp "$f" "assets/glb/$(basename "$f")"
+          done
           cp glb-report.txt assets/glb/_report.txt
+          echo "assets/glb files: $(ls assets/glb/*.glb | wc -l), $(du -sh assets/glb | cut -f1)"
           python3 tools/glb_link.py data/catalog.json assets/glb --base assets/glb --reset
           git config user.name "onyx-site-bot"
           git config user.email "onyx-site-bot@users.noreply.github.com"
@@ -119,3 +128,4 @@ jobs:
           git commit -m "GLB models v${{ inputs.version }}: character rigs (draco + webp) in assets/glb + linked catalog"
           git pull --rebase origin main || true
           git push origin HEAD:main
+          echo "::notice::pushed GLB commit $(git rev-parse --short HEAD)"
