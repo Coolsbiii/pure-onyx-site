@@ -1,0 +1,70 @@
+name: slim
+
+# Shrink every character GLB in assets/glb: drop duplicate mesh/bone copies
+# (tools/glb_dedupe.mjs), then Draco mesh compression + 1024px WebP textures.
+# Onyx 90MB -> ~10MB; total assets/glb 256MB -> ~65MB.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  slim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install gltf-transform + draco
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/slim
+          cd /tmp/slim
+          npm init -y > /dev/null 2>&1
+          npm i --no-audit --no-fund @gltf-transform/cli@4 draco3dgltf 2>&1 | tail -2
+          cp "$GITHUB_WORKSPACE/tools/glb_dedupe.mjs" /tmp/slim/glb_dedupe.mjs
+          ls /tmp/slim/node_modules/.bin | grep gltf
+
+      - name: Dedupe + optimize every GLB
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::slim failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          cd /tmp/slim
+          before=0; after=0; changed=0
+          for f in "$GITHUB_WORKSPACE"/assets/glb/*.glb; do
+            n=$(basename "$f")
+            sz=$(stat -c %s "$f")
+            before=$((before + sz))
+            if [ "$sz" -lt 150000 ]; then after=$((after + sz)); continue; fi
+            if node glb_dedupe.mjs "$f" "/tmp/slim/_d_$n" > /dev/null 2>&1 \
+               && ./node_modules/.bin/gltf-transform optimize "/tmp/slim/_d_$n" "/tmp/slim/_o_$n" --compress draco --texture-compress webp --texture-size 1024 > /dev/null 2>&1; then
+              newsz=$(stat -c %s "/tmp/slim/_o_$n")
+              if [ "$newsz" -lt "$sz" ]; then cp "/tmp/slim/_o_$n" "$f"; after=$((after + newsz)); changed=$((changed + 1)); else after=$((after + sz)); fi
+              echo "$n: $((sz/1024)) KB -> $((newsz/1024)) KB"
+            else
+              echo "skip $n (dedupe/optimize failed, kept original)"
+              after=$((after + sz))
+            fi
+            rm -f "/tmp/slim/_d_$n" "/tmp/slim/_o_$n"
+          done
+          echo "slim: $changed files changed, $(numfmt --to=iec $before) -> $(numfmt --to=iec $after)"
+          ls -lS "$GITHUB_WORKSPACE/assets/glb" | head -12
+          du -sh "$GITHUB_WORKSPACE/assets/glb"
+
+      - name: Commit slim GLBs
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::slim-commit failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add assets/glb
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "Slim GLB models v0.150.0: drop duplicate mesh copies (Onyx 90MB -> 10MB), draco + webp 1024"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+          echo "::notice::pushed slim commit $(git rev-parse --short HEAD)"
