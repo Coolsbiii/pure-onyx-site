@@ -11,3 +11,7 @@ info.txt
 logs.tar
 fbx2gltf/
 glb/
+dl/
+dump/
+work/
+publish/

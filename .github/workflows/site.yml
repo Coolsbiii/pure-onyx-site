@@ -1,0 +1,97 @@
+name: site
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pure Onyx version label (dump release = dump-<version>)
+        default: 0.150.0
+      catalog_bin_url:
+        description: Addressables catalog.bin URL for this version
+        default: https://media.githubusercontent.com/media/Coolsbiii/Project-v1/main/PURE%20ONYX_0.150.0/pure-onyx_Data/StreamingAssets/aa/catalog.bin
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          docker-images: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Download dump release docs + parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl dump work
+          gh release view "dump-$V" --json assets -q '.assets[].name' > dl/assets.txt || true
+          cat dl/assets.txt
+          grep -E '^(manifest\.json|report\.txt|info\.txt|assets_info\.xml|assetlist\.xml|(mono|sprite|tex2d|text)\.tar\.part-)' dl/assets.txt > dl/want.txt || true
+          while IFS= read -r n; do
+            [ -n "$n" ] || continue
+            [ -s "dl/$n" ] || curl -fsSL --retry 3 -o "dl/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/dump-$V/$n"
+            echo "got $n $(stat -c%s "dl/$n")"
+          done < dl/want.txt
+          cp dl/manifest.json dump/manifest.json
+          for st in mono sprite tex2d text; do
+            ls dl/${st}.tar.part-* > /dev/null 2>&1 || continue
+            cat dl/${st}.tar.part-* | tar -xf - -C dump
+            echo "unpacked $st: $(find "dump/$st" -type f | wc -l) files"
+          done
+          df -h /
+
+      - name: Catalog index from catalog.bin
+        env:
+          V: ${{ inputs.version }}
+          URL: ${{ inputs.catalog_bin_url }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o work/catalog.bin "$URL"
+          python3 tools/catalog_bin.py work/catalog.bin -o data/onyx_index.json --version "$V"
+
+      - name: Game DB extract + thumbs
+        run: |
+          set -euo pipefail
+          python3 tools/onyx_db.py --manifest dump/manifest.json --dump dump -o work/db.json
+          python3 -m pip install --quiet pillow
+          python3 tools/pick_thumbs.py --dump dump --out-thumbs assets/thumbs --out-json work/thumbs.json
+
+      - name: Catalog build
+        env:
+          V: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 tools/catalog.py --manifest dump/manifest.json --db work/db.json --index data/onyx_index.json --thumbs-dir assets/thumbs --version "$V" --source "Coolsbiii/Project-v1 PURE ONYX_$V" -o data/catalog.json
+          python3 -c "import json; d=json.load(open('data/catalog.json')); print('counts', d['counts'])"
+
+      - name: Commit + push
+        run: |
+          set -euo pipefail
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add assets data tools
+          git status --short | head -60
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "Site data v${{ inputs.version }}: thumbs + catalog + index"
+          git pull --rebase origin main || true
+          git push origin HEAD:main
+
+      - name: Trigger Pages deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main || true
