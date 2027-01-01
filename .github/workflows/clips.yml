@@ -1,0 +1,147 @@
+name: clips
+
+# Dump every AnimationClip from the game bundles, pack them to compact tracks,
+# retarget them onto the model GLBs (bone names match 1:1) and commit
+# assets/anim/<glb>.json + assets/anim/index.json to main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pure Onyx version label
+        default: 0.150.0
+      git_repo:
+        description: Git repo holding the game via Git LFS
+        default: https://github.com/Coolsbiii/Project-v1.git
+      git_path:
+        description: Folder inside the repo with the game files
+        default: PURE ONYX_0.150.0
+      do_commit:
+        description: Commit assets/anim back to main (1 = yes)
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  clips:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: false
+          haskell: true
+          docker-images: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Get game bundles (git-lfs)
+        env:
+          REPO: ${{ inputs.git_repo }}
+          SUB: ${{ inputs.git_path }}
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::clips-1 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          git lfs version > /dev/null 2>&1 || sudo apt-get install -y git-lfs
+          git lfs install --local > /dev/null 2>&1 || true
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 "$REPO" proj
+          cd proj
+          git lfs pull --include="$SUB/pure-onyx_Data/StreamingAssets/aa/**"
+          cd ..
+          ls "proj/$SUB/pure-onyx_Data/StreamingAssets/aa/" | head
+          find "proj/$SUB" -name '*.bundle' | wc -l
+          du -sh "proj"
+          df -h /
+
+      - name: AssetStudioModCLI
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::clips-2 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          curl -fL -o asc.zip https://github.com/aelurum/AssetStudioMod/releases/download/v0.20.0/AssetStudioModCLI_net10_portable.zip
+          unzip -q -d asc asc.zip
+          rm -f asc.zip
+          if [ -x "$PWD/asc/dotnet" ]; then
+            echo "ASCLI=$PWD/asc/dotnet $PWD/asc/AssetStudioModCLI.dll" >> "$GITHUB_ENV"
+          else
+            if ! command -v dotnet >/dev/null 2>&1; then
+              curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+              bash /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir "$PWD/dotnet-runtime" > /dev/null
+              echo "DOTNET=$PWD/dotnet-runtime/dotnet" >> "$GITHUB_ENV"
+            fi
+            D="${DOTNET:-dotnet}"
+            echo "ASCLI=$D $PWD/asc/AssetStudioModCLI.dll" >> "$GITHUB_ENV"
+          fi
+          ls asc | head
+
+      - name: Dump + pack AnimationClips per bundle
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::clips-3 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          mkdir -p packs tmp
+          n=0; tot=0
+          while IFS= read -r b; do
+            n=$((n+1))
+            rm -rf tmp/raw
+            mkdir -p tmp/raw
+            $ASCLI "$b" -m jsonDump --load-all -t animationClip -o tmp/raw > "tmp/log-$n.txt" 2>&1 || echo "warn bundle $n rc=$?"
+            cnt=$(find tmp/raw -name '*.json' | wc -l)
+            if [ "$cnt" -gt 0 ]; then
+              python3 tools/anim_pack.py tmp/raw packs > "tmp/pack-$n.txt" 2>&1 || echo "warn pack $n rc=$?"
+              tot=$((tot+cnt))
+            fi
+            rm -rf tmp/raw
+            if [ $((n % 10)) -eq 0 ]; then echo "bundle $n clips=$tot packs=$(ls packs/*.json 2>/dev/null | grep -v _meta | wc -l) disk=$(df -h / | awk 'NR==2{print $4}')"; fi
+          done < <(find "proj/${{ inputs.git_path }}/pure-onyx_Data/StreamingAssets/aa" -name '*.bundle' | sort)
+          echo "done: bundles=$n clips_dumped=$tot packs=$(ls packs/*.json | grep -v _meta | wc -l) $(du -sh packs | cut -f1)"
+          python3 - <<'EOF'
+          import json
+          m=json.load(open('packs/_meta.json'))
+          print('meta clips', len(m), 'total MB', round(sum(x['bytes'] for x in m)/1e6,1))
+          rigs={}
+          for x in m: rigs[x['rig']]=rigs.get(x['rig'],0)+1
+          print('rigs', sorted(rigs.items(), key=lambda kv:-kv[1])[:40])
+          EOF
+
+      - name: Build per-model sidecars
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::clips-4 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          rm -rf assets/anim
+          mkdir -p assets/anim
+          python3 tools/anim_build.py --packs packs --glb assets/glb --catalog data/catalog.json --out assets/anim --index assets/anim/index.json --max-kb 3000
+          ls -la assets/anim | head -50
+          du -sh assets/anim
+
+      - name: Save packed clips + index to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="clips-${VERSION}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx ${VERSION} animation clips" \
+              --notes "Packed AnimationClips from the game bundles (tools/anim_pack.py + anim_build.py)."
+          tar -czf clips-raw.tar.gz packs
+          cp assets/anim/index.json anim-index.json
+          gh release upload "$TAG" clips-raw.tar.gz anim-index.json --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Commit sidecars
+        if: inputs.do_commit == '1'
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::clips-5 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add assets/anim
+          git status --short | head -60
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "Animation clips v${{ inputs.version }}: real game AnimationClips retargeted onto model GLBs (assets/anim)"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+          echo "::notice::pushed anim commit $(git rev-parse --short HEAD)"
