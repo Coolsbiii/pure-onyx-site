@@ -1,0 +1,11 @@
+game.zip
+game/
+out/
+parts/
+packed/
+asc/
+asc.zip
+manifest.json
+report.txt
+info.txt
+logs.tar

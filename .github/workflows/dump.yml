@@ -1,0 +1,104 @@
+name: dump
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pure Onyx version label
+        default: 0.142.0
+      zip_urls:
+        description: URLs of the game zip (split parts in order, space separated)
+        default: https://files.apktodo.store/PURE-ONYX-v0.142.0-PC.zip
+
+permissions:
+  contents: write
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: false # keep system dotnet as AssetStudioModCLI fallback
+          haskell: true
+          docker-images: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Download game zip
+        env:
+          ZIP_URLS: ${{ inputs.zip_urls }}
+        run: |
+          set -euo pipefail
+          mkdir -p parts
+          i=0
+          for u in $ZIP_URLS; do
+            i=$((i + 1))
+            echo "part $i <- $u"
+            curl -fL --retry 3 --retry-delay 5 -o "parts/$(printf '%02d' "$i").part" "$u"
+          done
+          if [ "$i" -eq 1 ]; then
+            mv parts/01.part game.zip
+          else
+            cat parts/*.part > game.zip
+            rm -rf parts
+          fi
+          ls -l game.zip
+          df -h /
+
+      - name: Unzip game
+        run: |
+          set -euo pipefail
+          mkdir -p game
+          7z x -y -ogame game.zip > unzip.log 2>&1 || unzip -q game.zip -d game
+          rm -f game.zip
+          G=$(find game -name globalgamemanagers | head -1)
+          if [ -z "$G" ]; then echo "globalgamemanagers not found"; find game -maxdepth 4 | head -80; exit 1; fi
+          D=$(dirname "$G")
+          echo "DATA=$D" >> "$GITHUB_ENV"
+          echo "data dir: $D"
+          du -sh game
+          df -h /
+          find game -maxdepth 3 -type d | head -40
+
+      - name: AssetStudioModCLI
+        run: |
+          set -euo pipefail
+          curl -fL -o asc.zip https://github.com/aelurum/AssetStudioMod/releases/download/v0.20.0/AssetStudioModCLI_net10_portable.zip
+          unzip -q -d asc asc.zip
+          rm -f asc.zip
+          if [ -x "$PWD/asc/dotnet" ]; then
+            echo "ASCLI=$PWD/asc/dotnet $PWD/asc/AssetStudioModCLI.dll" >> "$GITHUB_ENV"
+          else
+            echo "ASCLI=dotnet $PWD/asc/AssetStudioModCLI.dll" >> "$GITHUB_ENV"
+          fi
+          ls asc | head
+
+      - name: Dump
+        env:
+          VERSION: ${{ inputs.version }}
+          OUT: out
+        run: bash tools/dump.sh
+
+      - name: Manifest
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python3 tools/manifest.py out -o manifest.json --version "$VERSION"
+
+      - name: Pack + upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="dump-${VERSION}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx ${VERSION} dump" \
+              --notes "AssetStudioModCLI dump of Pure Onyx ${VERSION}: textures, sprites, audio, text, monkeyBehaviour, Animator FBX, split models. manifest.json + report.txt carry the counts."
+".replace("monkeyBehaviour", "monoBehaviour"), "encoding": "utf-8
