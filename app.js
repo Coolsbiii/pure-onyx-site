@@ -33,6 +33,13 @@ const crumb = (href, label) => `<p class="crumb"><a href="${href}">← ${esc(lab
 const chipLink = (href, id, label) =>
   `<a class="chip" href="${href}${encodeURIComponent(id)}">${esc(label)}</a>`;
 
+// Inline styles for the filter inputs (style.css is owned elsewhere).
+const FILTER_STYLE =
+  'width:100%;margin:0 0 .8rem;padding:.45rem .7rem;background:#1b1b23;color:#e8e6e1;border:1px solid #26262f;border-radius:8px;font:inherit;font-size:.88rem';
+const filterInput = (id, placeholder, hidden = false) =>
+  `<input id="${id}" class="filter" type="search" placeholder="${esc(placeholder)}" autocomplete="off"${hidden ? ' hidden' : ''} style="${FILTER_STYLE}">`;
+const catalogErrorText = () => (cat.error ? 'catalog error: ' + cat.error : null);
+
 function homeView() {
   const chars = list(cat.characters);
   const scenes = list(cat.scenes);
@@ -49,17 +56,19 @@ function homeView() {
       <a href="#/scenes"><b>${scenes.length}</b>scenes</a>
       <a href="#/animations"><b>${anims.length}</b>animations</a>
     </section>
-    ${pending ? empty(cat.error ? 'catalog error: ' + cat.error : 'Catalog pending — the dump is running. This page fills in when it lands.') : ''}`;
+    ${cat.error ? empty('catalog error: ' + cat.error) : pending ? empty('Catalog pending — the dump is running. This page fills in when it lands.') : ''}`;
 }
 
 function charactersView() {
   const items = list(cat.characters);
-  if (!items.length) return `<h2>Characters</h2>${empty('No characters in the catalog yet.')}`;
+  if (!items.length) return `<h2>Characters</h2>${empty(catalogErrorText() || 'No characters in the catalog yet.')}`;
   return `<h2>Characters <small>${items.length}</small></h2>
-    <div class="grid">${items
+    ${filterInput('listfilter', 'filter characters…')}
+    <div class="grid" id="listgrid">${items
       .map((ch) => {
         const id = idOf(ch);
-        return `<a class="card" href="#/character?id=${encodeURIComponent(id)}">
+        const hay = [ch.name || id, ch.kind || ch.role || ''].join(' ').toLowerCase();
+        return `<a class="card" data-name="${esc(hay)}" href="#/character?id=${encodeURIComponent(id)}">
           ${ch.thumb ? `<img loading="lazy" src="${esc(ch.thumb)}" alt="">` : '<div class="ph"></div>'}
           <div class="body">
             <h3>${esc(ch.name || id)}</h3>
@@ -67,7 +76,8 @@ function charactersView() {
           </div>
         </a>`;
       })
-      .join('')}</div>`;
+      .join('')}</div>
+    <p id="noMatch" class="meta" hidden>no matches</p>`;
 }
 
 function characterView(id) {
@@ -88,6 +98,7 @@ function characterView(id) {
       <aside>
         <h3>Clips in model <small id="clipcount"></small></h3>
         <div class="chips" id="modelclips"><em>${ch.glb ? 'loading model…' : 'no model'}</em></div>
+        ${filterInput('clipfilter', 'filter clips…', true)}
         <h3>Animations <small>${animItems.length}</small></h3>
         <div class="chips">${animItems.map((a) => chipLink('#/animation?id=', idOf(a), a.name || idOf(a))).join('') || '<em>none in catalog</em>'}</div>
         <h3>Scenes <small>${sceneItems.length}</small></h3>
@@ -98,7 +109,7 @@ function characterView(id) {
 
 function scenesView() {
   const items = list(cat.scenes);
-  if (!items.length) return `<h2>Scenes</h2>${empty('No scenes in the catalog yet.')}`;
+  if (!items.length) return `<h2>Scenes</h2>${empty(catalogErrorText() || 'No scenes in the catalog yet.')}`;
   return `<h2>Scenes <small>${items.length}</small></h2>
     <div class="grid">${items
       .map((s) => {
@@ -139,14 +150,16 @@ function sceneView(id) {
 
 function animationsView() {
   const items = list(cat.animations);
-  if (!items.length) return `<h2>Animations</h2>${empty('No animations in the catalog yet.')}`;
+  if (!items.length) return `<h2>Animations</h2>${empty(catalogErrorText() || 'No animations in the catalog yet.')}`;
   const chars = byId(cat.characters);
   return `<h2>Animations <small>${items.length}</small></h2>
-    <div class="grid">${items
+    ${filterInput('listfilter', 'filter animations…')}
+    <div class="grid" id="listgrid">${items
       .map((a) => {
         const id = idOf(a);
         const ch = chars.get(idOf(a.character));
-        return `<a class="card" href="#/animation?id=${encodeURIComponent(id)}">
+        const hay = [a.name || id, ch?.name || a.character || ''].join(' ').toLowerCase();
+        return `<a class="card" data-name="${esc(hay)}" href="#/animation?id=${encodeURIComponent(id)}">
           <div class="ph"></div>
           <div class="body">
             <h3>${esc(a.name || id)}</h3>
@@ -154,7 +167,8 @@ function animationsView() {
           </div>
         </a>`;
       })
-      .join('')}</div>`;
+      .join('')}</div>
+    <p id="noMatch" class="meta" hidden>no matches</p>`;
 }
 
 function animationView(id) {
@@ -223,7 +237,12 @@ function tick(t, d) {
 function fillModelClips(names, clip) {
   const box = document.getElementById('modelclips');
   const count = document.getElementById('clipcount');
+  const filter = document.getElementById('clipfilter');
   if (count) count.textContent = names.length ? String(names.length) : '';
+  if (filter) {
+    filter.hidden = names.length <= 12;
+    if (filter.hidden) filter.value = '';
+  }
   if (!box) return;
   if (!names.length) {
     box.innerHTML = '<em>no clips in this model</em>';
@@ -239,6 +258,14 @@ function fillModelClips(names, clip) {
       box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
     };
   });
+  if (filter) {
+    filter.oninput = () => {
+      const q = filter.value.trim().toLowerCase();
+      box.querySelectorAll('button').forEach((b) => {
+        b.style.display = !q || b.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    };
+  }
 }
 
 async function mountPlayer(url, clip) {
@@ -262,7 +289,12 @@ async function mountPlayer(url, clip) {
     clip,
     onReady: (a) => {
       api = a;
-      fillModelClips(a.clips, clip);
+      if (holder.dataset.error) {
+        const box = document.getElementById('modelclips');
+        if (box) box.innerHTML = '<em>model failed to load</em>';
+      } else {
+        fillModelClips(a.clips, clip);
+      }
       const pp = document.getElementById('pp');
       if (pp) pp.textContent = a.playing ? 'pause' : 'play';
     },
@@ -270,7 +302,27 @@ async function mountPlayer(url, clip) {
   });
 }
 
+function wireListFilter() {
+  const input = document.getElementById('listfilter');
+  const grid = document.getElementById('listgrid');
+  if (!input || !grid) return;
+  const cards = [...grid.querySelectorAll('.card')];
+  const noMatch = document.getElementById('noMatch');
+  input.oninput = () => {
+    const q = input.value.trim().toLowerCase();
+    let shown = 0;
+    for (const c of cards) {
+      const hit = !q || (c.dataset.name || '').includes(q);
+      // style.display, not hidden: .card sets display:flex which beats [hidden].
+      c.style.display = hit ? '' : 'none';
+      if (hit) shown += 1;
+    }
+    if (noMatch) noMatch.hidden = shown > 0;
+  };
+}
+
 function mountFromRoute(rt) {
+  wireListFilter();
   if (rt.path === 'character') {
     const ch = byId(cat.characters).get(rt.id);
     if (ch && ch.glb) mountPlayer(ch.glb, null);

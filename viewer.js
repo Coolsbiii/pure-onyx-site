@@ -87,6 +87,7 @@ export function mountViewer(el, { url, clip = null, onReady = null, onTick = nul
   new GLTFLoader().load(
     url,
     (gltf) => {
+      delete el.dataset.error;
       const model = gltf.scene;
       scene.add(model);
       const box = new THREE.Box3().setFromObject(model);
@@ -115,7 +116,13 @@ export function mountViewer(el, { url, clip = null, onReady = null, onTick = nul
     },
     undefined,
     (err) => {
-      el.dataset.error = String((err && err.message) || err);
+      const msg = String((err && err.message) || err || 'load failed');
+      el.dataset.error = msg;
+      // Visible error inside the viewer area; textContent keeps it injection-safe.
+      const p = document.createElement('p');
+      p.className = 'err';
+      p.textContent = 'model failed to load: ' + msg;
+      el.appendChild(p);
       if (onReady) onReady(api);
     }
   );
