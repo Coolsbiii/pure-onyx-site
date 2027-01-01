@@ -1,6 +1,7 @@
 // Minimal three.js GLB viewer: one model, clip playback, play / pause / seek.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 export function mountViewer(el, { url, clip = null, onReady = null, onTick = null } = {}) {
@@ -78,13 +79,18 @@ export function mountViewer(el, { url, clip = null, onReady = null, onTick = nul
       ro.disconnect();
       renderer.setAnimationLoop(null);
       controls.dispose();
+      draco.dispose();
       if (mixer) mixer.stopAllAction();
       renderer.dispose();
       el.innerHTML = '';
     },
   };
 
-  new GLTFLoader().load(
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
+  const loader = new GLTFLoader();
+  loader.setDRACOLoader(draco);
+  loader.load(
     url,
     (gltf) => {
       delete el.dataset.error;

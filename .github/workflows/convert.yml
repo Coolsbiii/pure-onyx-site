@@ -9,9 +9,6 @@ on:
       models_tag:
         description: Release tag with models.tar.part-* from the models workflow
         default: models-0.150.0
-      glb_tag:
-        description: Release tag to publish .glb files to
-        default: assets-0.150.0
       model_dirs:
         description: 'models/<dir> names to convert, separated by ;'
         default: 'Onyx;Onyx_101__lod;Onyx_97__lod;BunnyBat;BunnyBlade;Charger;DKDoll;FKDoll;FemCop;GhoulShambler;PoliceBoss;PoliceGuy;PreyBoyCowl;PreyBoyFat;RingGirl;Semi;SpiderHatchling;SpiderThick;SpiderThin;SpiderThinElite;SplicerBiker;SplicerBrute;SplicerChain;SplicerLooter;SplicerRunt;SplicerThug;StreetLordWraxe;SyndAssassin;SyndGirl;SyndGirl_Phantom;Vioreaper;Vioreaper Elite;WormLarge;WormSmall;BallDrone'
@@ -44,7 +41,7 @@ jobs:
           DIRS: ${{ inputs.model_dirs }}
         run: |
           set -euo pipefail
-          mkdir -p dl out glb
+          mkdir -p dl out glb glb_opt glb_commit
           gh release view "$MT" --json assets -q '.assets[].name' > dl/assets.txt
           cat dl/assets.txt
           grep -E '^models\.tar\.part-' dl/assets.txt > dl/want.txt || true
@@ -76,31 +73,49 @@ jobs:
           FBX_TIMEOUT=1500 MAX_FBX_MB=0 bash tools/fbx2glb.sh out/models glb
           ls -l glb | head -50
           du -sh glb
-          {
-            echo "version=${{ inputs.version }}"
-            echo "glb_count=$(ls glb/*.glb 2>/dev/null | wc -l)"
-            echo "--- failed.txt"
-            cat glb/failed.txt 2>/dev/null || true
-            echo "--- sizes"
-            ls -l glb/*.glb 2>/dev/null | head -200
-          } > glb-report.txt
-          head -60 glb-report.txt
           rm -rf out
 
-      - name: Publish GLBs to release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GT: ${{ inputs.glb_tag }}
-          V: ${{ inputs.version }}
+      - name: Optimize GLB (draco + webp textures)
         run: |
           set -euo pipefail
-          gh release view "$GT" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
-            gh release create "$GT" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx $V character GLBs (FBX2glTF)" \
-              --notes "Character model FBX (models stage, splitObjects) converted to GLB with FBX2glTF. Used by the site viewer."
-          gh release upload "$GT" glb-report.txt --clobber --repo "$GITHUB_REPOSITORY"
+          npm install -g @gltf-transform/cli@4 > /dev/null 2>&1
+          : > glb-report.txt
+          echo "version=${{ inputs.version }}" >> glb-report.txt
           for f in glb/*.glb; do
             [ -f "$f" ] || continue
-            gh release upload "$GT" "$f" --clobber --repo "$GITHUB_REPOSITORY"
-            echo "uploaded $(basename "$f") $(stat -c%s "$f")"
+            n=$(basename "$f")
+            if gltf-transform optimize "$f" "glb_opt/$n" --compress draco --texture-compress webp --texture-size 1024 > /dev/null 2>&1; then
+              echo "opt  $n $(stat -c%s "$f") -> $(stat -c%s "glb_opt/$n")" | tee -a glb-report.txt
+            else
+              echo "copy $n (optimize failed)" | tee -a glb-report.txt
+              cp "$f" "glb_opt/$n"
+            fi
           done
-          gh release view "$GT" --repo "$GITHUB_REPOSITORY" | head -30
+          for f in glb_opt/*.glb; do
+            [ -f "$f" ] || continue
+            sz=$(stat -c%s "$f")
+            if [ "$sz" -gt 97000000 ]; then
+              echo "skip (too big for git: $sz B) $f" | tee -a glb-report.txt
+              continue
+            fi
+            cp "$f" glb_commit/
+          done
+          du -sh glb_commit
+          df -h /
+
+      - name: Commit GLBs + link catalog
+        run: |
+          set -euo pipefail
+          mkdir -p assets/glb
+          rm -f assets/glb/*.glb assets/glb/_report.txt
+          cp glb_commit/*.glb assets/glb/
+          cp glb-report.txt assets/glb/_report.txt
+          python3 tools/glb_link.py data/catalog.json assets/glb --base assets/glb --reset
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add assets/glb data/catalog.json
+          git status --short | head -60
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "GLB models v${{ inputs.version }}: character rigs (draco + webp) in assets/glb + linked catalog"
+          git pull --rebase origin main || true
+          git push origin HEAD:main
