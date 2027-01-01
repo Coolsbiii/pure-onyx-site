@@ -1,0 +1,198 @@
+name: models2
+
+# Pull the character models that live only in the Addressables bundles
+# (the models stage only scanned the loose game data) and link them.
+# splitObjects runs over StreamingAssets/aa with a name filter so the export
+# stays small; matched FBX -> GLB (draco + webp) -> assets/glb -> glb_link.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pure Onyx version label
+        default: 0.150.0
+      git_repo:
+        description: Git repo holding the game via Git LFS
+        default: https://github.com/Coolsbiii/Project-v1.git
+      git_path:
+        description: Folder inside the repo with the game files
+        default: PURE ONYX_0.150.0
+      filter:
+        description: regex of GameObject names to export (--filter-by-name)
+        default: 'MrBlack|Mr_Black|Malise|MechDog|MuscleLady|MuscleGirl|Semi|Grenadier|HelicopterGunDrone|Helidrone|HeliDrone'
+      do_commit:
+        description: Commit new GLBs + linked catalog to main (1 = yes)
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  models2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: false
+          haskell: true
+          docker-images: true
+          large-packages: true
+          swap-storage: false
+
+      - name: Swap (16 GB)
+        run: |
+          set -e
+          sudo swapoff -a || true
+          sudo rm -f /swapfile || true
+          sudo fallocate -l 16G /swapfile 2>/dev/null || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile > /dev/null
+          sudo swapon /swapfile
+          free -h
+          df -h /
+
+      - name: Get game (git-lfs)
+        env:
+          REPO: ${{ inputs.git_repo }}
+          SUB: ${{ inputs.git_path }}
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::models2-1 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          git lfs version > /dev/null 2>&1 || sudo apt-get install -y git-lfs
+          git lfs install --local > /dev/null 2>&1 || true
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 "$REPO" proj
+          cd proj
+          git lfs pull --include="$SUB/pure-onyx_Data/StreamingAssets/aa/**"
+          cd ..
+          AA="$(find "proj/$SUB" -type d -name 'StandaloneWindows64' | head -1)"
+          [ -n "$AA" ] || AA="$(dirname "$(find "proj/$SUB" -name '*.bundle' | head -1)")"
+          echo "AA=$AA" >> "$GITHUB_ENV"
+          echo "aa dir: $AA, bundles: $(find "$AA" -name '*.bundle' | wc -l), size: $(du -sh "$AA" | cut -f1)"
+          df -h /
+
+      - name: AssetStudioModCLI
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::models2-2 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          curl -fL -o asc.zip https://github.com/aelurum/AssetStudioMod/releases/download/v0.20.0/AssetStudioModCLI_net10_portable.zip
+          unzip -q -d asc asc.zip
+          rm -f asc.zip
+          if [ -x "$PWD/asc/dotnet" ]; then
+            echo "ASCLI=$PWD/asc/dotnet $PWD/asc/AssetStudioModCLI.dll" >> "$GITHUB_ENV"
+          else
+            if ! command -v dotnet >/dev/null 2>&1; then
+              curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+              bash /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir "$PWD/dotnet-runtime" > /dev/null
+              echo "DOTNET=$PWD/dotnet-runtime/dotnet" >> "$GITHUB_ENV"
+            fi
+            D="${DOTNET:-dotnet}"
+            echo "ASCLI=$D $PWD/asc/AssetStudioModCLI.dll" >> "$GITHUB_ENV"
+          fi
+          ls asc | head
+          echo "libxml2: $(ldconfig -p | grep -c 'libxml2.so.2 ' || true)"
+
+      - name: Export models from bundles (filtered splitObjects)
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::models2-3 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          mkdir -p out
+          $ASCLI "$AA" -m splitObjects --fbx-animation skip --fbx-dump-materials \
+            --filter-with-regex --filter-by-name "${{ inputs.filter }}" -o out/aa > out/aa.log 2>&1 || echo "warn splitObjects rc=$?"
+          grep -a -E 'Found [0-9]+ exportable|Finished exporting|Nothing exported' out/aa.log | tail -5 || true
+          echo "fbx:"
+          find out/aa -name '*.fbx' -printf '%10s  %p\n' | sort -nr | head -40 || true
+          du -sh out/aa || true
+          df -h /
+
+      - name: Pack export to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="models2-${VERSION}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx ${VERSION} bundle models" \
+              --notes "Filtered splitObjects over StreamingAssets/aa bundles: extra character prefabs (MrBlack, Malise, MechDog, MuscleLady, SplicerGrenadier, Helidrone)."
+          mkdir -p packed
+          if [ -d out/aa ]; then
+            tar -C out -cf - aa | split -b 1800M - "packed/aa_models.tar.part-"
+          fi
+          cp out/aa.log aa-export.log 2>/dev/null || true
+          for f in packed/* aa-export.log; do
+            [ -f "$f" ] || continue
+            gh release upload "$TAG" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          rm -rf packed
+
+      - name: FBX -> GLB
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::models2-4 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          mkdir -p new_models glb
+          if [ -d out/aa ]; then
+            while IFS= read -r f; do
+              [ -n "$f" ] || continue
+              d="$(basename "$(dirname "$(dirname "$f")")")"
+              mkdir -p "new_models/$d/FBX_GameObjects/$(basename "$f" .fbx)"
+              cp -r "$(dirname "$f")/." "new_models/$d/FBX_GameObjects/$(basename "$f" .fbx)/"
+            done < <(find out/aa -name '*.fbx' | sort -u)
+          fi
+          echo "fbx to convert: $(find new_models -name '*.fbx' | wc -l)"
+          if [ "$(find new_models -name '*.fbx' | wc -l)" -gt 0 ]; then
+            FBX_TIMEOUT=900 MAX_FBX_MB=400 bash tools/fbx2glb.sh new_models glb
+          fi
+          ls -la glb
+
+      - name: Optimize GLB (draco + webp)
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::models2-5 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          mkdir -p glb_opt
+          npm install -g @gltf-transform/cli@4 > /dev/null 2>&1 || echo "::warning::npm install -g @gltf-transform/cli failed"
+          : > glb-report.txt
+          for f in glb/*.glb; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f")
+            if npx --yes gltf-transform optimize "$f" "glb_opt/$n" --compress draco --texture-compress webp --texture-size 1024 > /dev/null 2>&1; then
+              echo "opt  $n $(stat -c%s "$f") -> $(stat -c%s "glb_opt/$n")" | tee -a glb-report.txt
+            else
+              echo "copy $n (optimize failed)" | tee -a glb-report.txt
+              cp "$f" "glb_opt/$n"
+            fi
+          done
+          ls -la glb_opt
+
+      - name: Commit new GLBs + link catalog
+        if: inputs.do_commit == '1'
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::models2-6 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          if [ "$(ls glb_opt/*.glb 2>/dev/null | wc -l)" -eq 0 ]; then echo "no new GLB to commit"; exit 0; fi
+          n_add=0
+          for f in glb_opt/*.glb; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f")
+            sz=$(stat -c%s "$f")
+            if [ "$sz" -gt 97000000 ]; then echo "skip (too big: $sz) $n"; continue; fi
+            cp "$f" "assets/glb/$n"
+            echo "new  $n $sz" >> glb-report.txt
+            n_add=$((n_add + 1))
+          done
+          cat glb-report.txt >> assets/glb/_report.txt
+          echo "added $n_add new GLBs; assets/glb now $(ls assets/glb/*.glb | wc -l) files"
+          python3 tools/glb_link.py data/catalog.json assets/glb --base assets/glb --reset
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add assets/glb data/catalog.json
+          git status --short | head -40
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "Bundle models v${{ inputs.version }}: new character GLBs from Addressables bundles + linked catalog"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+          echo "::notice::pushed models2 commit $(git rev-parse --short HEAD)"
