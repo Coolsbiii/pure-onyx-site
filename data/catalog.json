@@ -1,6 +1,6 @@
 {
   "version": "0.150.0",
-  "generated": "2027-01-01T04:12:11Z",
+  "generated": "2027-01-01T04:44:49Z",
   "source_zip": "Coolsbiii/Project-v1 PURE ONYX_0.150.0",
   "counts": {
     "characters": 46,
@@ -46,11 +46,14 @@
       "with_cast": 85,
       "unresolved": []
     },
-    "glbs": 0,
+    "glbs": 35,
     "glb_errors": [],
     "notes": [
-      "thumbs: 36/46 characters have a thumb"
-    ]
+      "thumbs: 36/46 characters have a thumb",
+      "glbs: 35 files, 33 linked, 0 unmatched"
+    ],
+    "glb_linked": 33,
+    "glb_unmatched": []
   },
   "characters": [
     {
@@ -61,7 +64,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/BallDrone.glb",
       "thumb": "assets/thumbs/balldrone.png",
       "animations": [],
       "scenes": []
@@ -74,7 +77,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/BallDrone.glb",
       "thumb": "assets/thumbs/balldrone.png",
       "animations": [],
       "scenes": []
@@ -87,7 +90,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/BunnyBat.glb",
       "thumb": "assets/thumbs/bunnybat.png",
       "animations": [],
       "scenes": [
@@ -108,7 +111,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SpiderHatchling.glb",
       "thumb": "assets/thumbs/spiderbaby.png",
       "animations": [],
       "scenes": []
@@ -121,7 +124,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/BunnyBlade.glb",
       "thumb": "assets/thumbs/bunnyblade.png",
       "animations": [],
       "scenes": [
@@ -140,7 +143,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/BunnyBlade.glb",
       "thumb": "assets/thumbs/bunnyblade.png",
       "animations": [],
       "scenes": [
@@ -160,7 +163,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerChain.glb",
       "thumb": "assets/thumbs/splicerchain.png",
       "animations": [],
       "scenes": [
@@ -178,7 +181,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/Charger.glb",
       "thumb": "assets/thumbs/charger.png",
       "animations": [],
       "scenes": [
@@ -195,7 +198,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/WormLarge.glb",
       "thumb": "assets/thumbs/worm.png",
       "animations": [],
       "scenes": []
@@ -208,7 +211,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/DKDoll.glb",
       "thumb": "",
       "animations": [
         "bjfinisher-brute",
@@ -234,7 +237,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/DKDoll.glb",
       "thumb": "",
       "animations": [],
       "scenes": [
@@ -253,7 +256,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/DKDoll.glb",
       "thumb": "assets/thumbs/dkdoll.png",
       "animations": [],
       "scenes": []
@@ -266,7 +269,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/FemCop.glb",
       "thumb": "assets/thumbs/femcop.png",
       "animations": [],
       "scenes": [
@@ -290,7 +293,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/FKDoll.glb",
       "thumb": "assets/thumbs/fkdoll.png",
       "animations": [
         "bjfinisher-fkdoll",
@@ -316,7 +319,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/GhoulShambler.glb",
       "thumb": "assets/thumbs/ghoul.png",
       "animations": [],
       "scenes": [
@@ -348,7 +351,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/PoliceBoss.glb",
       "thumb": "assets/thumbs/policeboss.png",
       "animations": [],
       "scenes": [
@@ -375,7 +378,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/WormSmall.glb",
       "thumb": "",
       "animations": [],
       "scenes": [
@@ -390,7 +393,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/PoliceGuy.glb",
       "thumb": "assets/thumbs/policeguy.png",
       "animations": [],
       "scenes": [
@@ -459,7 +462,7 @@
       "description": "",
       "kind": "player",
       "role": "Players",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/Onyx.glb",
       "thumb": "assets/thumbs/onyx.png",
       "animations": [
         "outroloop-onyx",
@@ -514,7 +517,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/PreyBoyCowl.glb",
       "thumb": "",
       "animations": [],
       "scenes": []
@@ -527,7 +530,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/PreyBoyFat.glb",
       "thumb": "",
       "animations": [],
       "scenes": [
@@ -543,7 +546,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/RingGirl.glb",
       "thumb": "assets/thumbs/ringgirl.png",
       "animations": [
         "finisher-brute",
@@ -568,7 +571,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/Semi.glb",
       "thumb": "",
       "animations": [],
       "scenes": [
@@ -586,7 +589,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SpiderThin.glb",
       "thumb": "assets/thumbs/spiderthin.png",
       "animations": [],
       "scenes": [
@@ -602,7 +605,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SpiderThinElite.glb",
       "thumb": "",
       "animations": [],
       "scenes": []
@@ -615,7 +618,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerBiker.glb",
       "thumb": "assets/thumbs/splicerbiker.png",
       "animations": [],
       "scenes": []
@@ -628,7 +631,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerBrute.glb",
       "thumb": "assets/thumbs/splicerbrute.png",
       "animations": [],
       "scenes": [
@@ -654,7 +657,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerLooter.glb",
       "thumb": "assets/thumbs/splicerlooter.png",
       "animations": [],
       "scenes": [
@@ -670,7 +673,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerBiker.glb",
       "thumb": "assets/thumbs/splicerbiker.png",
       "animations": [],
       "scenes": []
@@ -696,7 +699,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerRunt.glb",
       "thumb": "",
       "animations": [],
       "scenes": [
@@ -716,7 +719,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SplicerThug.glb",
       "thumb": "assets/thumbs/splicerthug.png",
       "animations": [],
       "scenes": [
@@ -738,7 +741,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/StreetLordWraxe.glb",
       "thumb": "assets/thumbs/splicerboss.png",
       "animations": [
         "leotardpull",
@@ -761,7 +764,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SyndAssassin.glb",
       "thumb": "assets/thumbs/syndassassin.png",
       "animations": [],
       "scenes": []
@@ -774,7 +777,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SyndGirl_Phantom.glb",
       "thumb": "",
       "animations": [],
       "scenes": []
@@ -787,7 +790,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SyndGirl.glb",
       "thumb": "assets/thumbs/syndgirl.png",
       "animations": [
         "hsceneintro1-pantsrip",
@@ -810,7 +813,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/PreyBoyCowl.glb",
       "thumb": "assets/thumbs/syndpreyboycowl.png",
       "animations": [],
       "scenes": []
@@ -823,7 +826,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/PreyBoyFat.glb",
       "thumb": "assets/thumbs/syndpreyboyfat.png",
       "animations": [],
       "scenes": []
@@ -836,7 +839,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/SpiderThick.glb",
       "thumb": "assets/thumbs/spiderfat.png",
       "animations": [],
       "scenes": [
@@ -851,7 +854,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/Vioreaper.glb",
       "thumb": "assets/thumbs/vioreaper.png",
       "animations": [],
       "scenes": [
@@ -880,7 +883,7 @@
       "description": "",
       "kind": "character",
       "role": "",
-      "glb": "",
+      "glb": "https://github.com/Coolsbiii/pure-onyx-site/releases/download/assets-0.150.0/Vioreaper_Elite.glb",
       "thumb": "",
       "animations": [],
       "scenes": []
