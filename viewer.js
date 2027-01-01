@@ -53,6 +53,35 @@ function makeClip(rec, model) {
   return { clip, bound, loop: !!rec.loop, dur };
 }
 
+// Robust framing bounds: skinned meshes report real posed boxes only after
+// updateMatrixWorld, and some exports carry a stray prop / far helper that
+// blows up the box (character ends up tiny at the edge).  Take per-mesh boxes
+// and keep the cluster around the median mesh (size + distance filter).
+function fitBounds(model) {
+  model.updateMatrixWorld(true);
+  const list = [];
+  model.traverse((o) => {
+    if (!o.isMesh || !o.geometry) return;
+    let b;
+    try { b = new THREE.Box3().setFromObject(o); } catch (e) { return; }
+    if (!b || b.isEmpty() || !isFinite(b.min.x) || !isFinite(b.max.x)) return;
+    const sz = b.getSize(new THREE.Vector3());
+    const diag = sz.length();
+    const vol = sz.x * sz.y * sz.z;
+    if (!(diag > 1e-6) || !(vol > 1e-10)) return; // skip zero-size / flat line helpers
+    list.push({ b, c: b.getCenter(new THREE.Vector3()), diag, vol });
+  });
+  if (!list.length) return new THREE.Box3(new THREE.Vector3(-0.6, 0, -0.6), new THREE.Vector3(0.6, 1.8, 0.6));
+  // Anchor on the chunkiest mesh (by volume, so a thin thread or long prop never wins),
+  // then include the meshes near it.  Ignores stray far-away helpers and tiny debris.
+  let anchor = list[0];
+  for (const x of list) if (x.vol > anchor.vol) anchor = x;
+  const keep = list.filter((x) => x.diag <= anchor.diag * 2.5 && x.c.distanceTo(anchor.c) <= anchor.diag * 1.8);
+  const box = new THREE.Box3();
+  for (const x of (keep.length ? keep : [anchor])) box.union(x.b);
+  return box;
+}
+
 export function mountViewer(el, { url, animFile = null, clip = null, onReady = null, onTick = null } = {}) {
   // Spinner overlay: a slow model must never look like a dead page.
   const spin = document.createElement('div');
@@ -198,20 +227,6 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       delete el.dataset.error;
       const model = gltf.scene;
       scene.add(model);
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      const s = 1.8 / Math.max(size.x, size.y, size.z, 1e-4);
-      model.scale.setScalar(s);
-      model.position.sub(center.clone().multiplyScalar(s));
-      model.position.y += (size.y * s) / 2;
-      const top = size.y * s;
-      controls.target.set(0, top / 2, 0);
-      const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
-      const fit = aspect < 1.05 ? 1.05 / Math.max(0.55, aspect) : 1;
-      camera.position.set(0, Math.max(1.1, top * 0.85), Math.max(2.6, top * 1.7, 1.1) * fit);
-      camera.lookAt(controls.target);
-
       // Clips baked into the GLB itself (none so far) plus the sidecar JSON.
       mixer = new THREE.AnimationMixer(model);
       actions = new Map();
@@ -236,6 +251,27 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       } else if (api.clips.length) {
         api.play(clip && actions.has(clip) ? clip : api.clips[0]);
       }
+      // Frame the model AFTER the first clip is applied at t=0: some exports only
+      // report real skinned bounds once posed (SplicerChain's bind boxes are 100x too small).
+      if (mixer) mixer.update(0);
+      const box = fitBounds(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const s = 1.8 / Math.max(size.x, size.y, size.z, 1e-4);
+      model.scale.setScalar(s);
+      model.position.sub(center.clone().multiplyScalar(s));
+      model.position.y += (size.y * s) / 2;
+      const top = size.y * s;
+      controls.target.set(0, top / 2, 0);
+      const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
+      const tv = Math.tan(THREE.MathUtils.degToRad(20));
+      const halfH = top / 2;
+      const halfW = (Math.max(size.x, size.z) * s) / 2;
+      const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.42 + 0.25;
+      controls.maxDistance = Math.max(30, dist * 3);
+      camera.position.set(0, top / 2 + dist * 0.2, dist);
+      camera.lookAt(controls.target);
+
       ready = true;
       hideSpin();
       el.dataset.ready = '1';
