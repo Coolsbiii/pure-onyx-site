@@ -157,6 +157,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       draco.dispose();
       if (mixer) mixer.stopAllAction();
       renderer.dispose();
+      renderer.forceContextLoss();
       hideSpin();
       el.innerHTML = '';
     },
@@ -193,6 +194,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   loader.load(
     url,
     async (gltf) => {
+     try {
       delete el.dataset.error;
       const model = gltf.scene;
       scene.add(model);
@@ -238,6 +240,17 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       hideSpin();
       el.dataset.ready = '1';
       if (onReady) onReady(api);
+     } catch (e) {
+      // Never leave the spinner hanging: report the file and the reason.
+      const msg = String((e && e.message) || e || 'process failed');
+      el.dataset.error = msg;
+      hideSpin();
+      const p = document.createElement('p');
+      p.className = 'err';
+      p.textContent = 'model failed to process: ' + baseName(url) + ' — ' + msg;
+      el.appendChild(p);
+      if (onReady) onReady(api);
+     }
     },
     (ev) => {
       if (ev && ev.total) setSpin('loading ' + baseName(url) + ' ' + Math.round((ev.loaded / ev.total) * 100) + '%');
