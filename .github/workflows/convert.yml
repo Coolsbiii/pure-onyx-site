@@ -1,0 +1,89 @@
+name: convert
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Pure Onyx version label
+        default: 0.150.0
+      models_tag:
+        description: Release tag holding animator.tar.part-* FBX from the models workflow
+        default: models-0.150.0
+      glb_tag:
+        description: Release tag to publish .glb files to
+        default: assets-0.150.0
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          docker-images: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Download animator FBX
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MT: ${{ inputs.models_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl out glb
+          gh release view "$MT" --json assets -q '.assets[].name' > dl/assets.txt
+          cat dl/assets.txt
+          grep -E '^(animator\.tar\.part-|report\.txt)' dl/assets.txt > dl/want.txt || true
+          while IFS= read -r n; do
+            [ -n "$n" ] || continue
+            [ -s "dl/$n" ] || curl -fsSL --retry 3 -o "dl/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/$MT/$n"
+            echo "got $n $(stat -c%s "dl/$n")"
+          done < dl/want.txt
+          ls dl/animator.tar.part-* > /dev/null
+          cat dl/animator.tar.part-* | tar -xf - -C out
+          echo "fbx: $(find out/animator -name '*.fbx' | wc -l)"
+          cp dl/report.txt models-report.txt 2>/dev/null || true
+          df -h /
+
+      - name: FBX -> GLB
+        run: |
+          set -euo pipefail
+          FBX_TIMEOUT=900 MAX_FBX_MB=0 bash tools/fbx2glb.sh out/animator glb
+          ls -l glb | head -30
+          du -sh glb
+          {
+            echo "version=${{ inputs.version }}"
+            echo "glb_count=$(ls glb/*.glb 2>/dev/null | wc -l)"
+            echo "--- failed.txt"
+            cat glb/failed.txt 2>/dev/null || true
+            echo "--- sizes"
+            ls -l glb/*.glb 2>/dev/null | head -200
+          } > glb-report.txt
+          head -40 glb-report.txt
+
+      - name: Publish GLBs to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GT: ${{ inputs.glb_tag }}
+          V: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release view "$GT" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$GT" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx $V GLB rigs (FBX2glTF)" \
+              --notes "Animator rig FBX converted to GLB with FBX2glTF (animations kept). Used by the site viewer."
+          gh release upload "$GT" glb-report.txt --clobber --repo "$GITHUB_REPOSITORY"
+          for f in glb/*.glb; do
+            [ -f "$f" ] || continue
+            gh release upload "$GT" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          gh release view "$GT" --repo "$GITHUB_REPOSITORY" | head -20
