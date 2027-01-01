@@ -34,3 +34,21 @@ opt  Vioreaper.glb 8617596 -> 825620
 opt  Vioreaper_Elite.glb 8592416 -> 814680
 opt  WormLarge.glb 5452096 -> 344548
 opt  WormSmall.glb 5452052 -> 344552
+opt  FXMesh_Helidrone_Break_01.glb 6848 -> 1524
+opt  FXMesh_Helidrone_Break_02.glb 5812 -> 1464
+opt  FXMesh_Helidrone_Break_03.glb 5912 -> 1468
+opt  FollowerDrone3_Grenadier.glb 5611152 -> 323636
+opt  HelicopterGunDrone.glb 6375108 -> 423588
+opt  HelicopterGunDroneElectricBallProjectile.glb 2772 -> 140
+opt  HelidroneSpawner.glb 11036676 -> 765064
+opt  Helidrone_EyeShine.glb 852 -> 140
+opt  Semi.glb 88903100 -> 11240340
+new  FXMesh_Helidrone_Break_01.glb 1524
+new  FXMesh_Helidrone_Break_02.glb 1464
+new  FXMesh_Helidrone_Break_03.glb 1468
+new  FollowerDrone3_Grenadier.glb 323636
+new  HelicopterGunDrone.glb 423588
+new  HelicopterGunDroneElectricBallProjectile.glb 140
+new  HelidroneSpawner.glb 765064
+new  Helidrone_EyeShine.glb 140
+new  Semi.glb 11240340

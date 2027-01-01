@@ -46,15 +46,25 @@
       "with_cast": 85,
       "unresolved": []
     },
-    "glbs": 35,
+    "glbs": 43,
     "glb_errors": [],
     "notes": [
       "thumbs: 36/46 characters have a thumb",
       "glbs: 35 files, 33 linked, 0 unmatched",
-      "glbs: 35 files, 33 linked, 0 unmatched"
+      "glbs: 35 files, 33 linked, 0 unmatched",
+      "glbs: 43 files, 34 linked, 7 unmatched",
+      "glbs not linked to a character: FXMesh_Helidrone_Break_01.glb, FXMesh_Helidrone_Break_02.glb, FXMesh_Helidrone_Break_03.glb, FollowerDrone3_Grenadier.glb, HelicopterGunDroneElectricBallProjectile.glb, HelidroneSpawner.glb, Helidrone_EyeShine.glb"
     ],
-    "glb_linked": 33,
-    "glb_unmatched": []
+    "glb_linked": 34,
+    "glb_unmatched": [
+      "FXMesh_Helidrone_Break_01.glb",
+      "FXMesh_Helidrone_Break_02.glb",
+      "FXMesh_Helidrone_Break_03.glb",
+      "FollowerDrone3_Grenadier.glb",
+      "HelicopterGunDroneElectricBallProjectile.glb",
+      "HelidroneSpawner.glb",
+      "Helidrone_EyeShine.glb"
+    ]
   },
   "characters": [
     {
@@ -336,7 +346,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "assets/glb/HelicopterGunDrone.glb",
       "thumb": "assets/thumbs/helidrone.png",
       "animations": [],
       "scenes": [
@@ -450,7 +460,7 @@
       "description": "",
       "kind": "enemy",
       "role": "Enemies",
-      "glb": "",
+      "glb": "assets/glb/Semi.glb",
       "thumb": "assets/thumbs/musclelady.png",
       "animations": [],
       "scenes": []
