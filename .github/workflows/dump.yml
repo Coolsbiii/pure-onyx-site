@@ -9,6 +9,12 @@ on:
       zip_urls:
         description: URLs of the game zip (split parts in order, space separated)
         default: https://files.apktodo.store/PURE-ONYX-v0.142.0-PC.zip
+      git_repo:
+        description: Git repo holding the game via Git LFS (takes priority over zip_urls)
+        default: ''
+      git_path:
+        description: Folder inside the repo with the game files
+        default: PURE ONYX_0.150.0
 
 permissions:
   contents: write
@@ -31,7 +37,8 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      - name: Download game zip
+      - name: Get game (zip)
+        if: inputs.git_repo == ''
         env:
           ZIP_URLS: ${{ inputs.zip_urls }}
         run: |
@@ -53,13 +60,39 @@ jobs:
           df -h /
 
       - name: Unzip game
+        if: inputs.git_repo == ''
         run: |
           set -euo pipefail
           mkdir -p game
           7z x -y -ogame game.zip > unzip.log 2>&1 || unzip -q game.zip -d game
           rm -f game.zip
+
+      - name: Get game (git-lfs)
+        if: inputs.git_repo != ''
+        env:
+          REPO: ${{ inputs.git_repo }}
+          SUB: ${{ inputs.git_path }}
+        run: |
+          set -euo pipefail
+          git lfs version > /dev/null 2>&1 || sudo apt-get install -y git-lfs
+          git lfs install --local > /dev/null 2>&1 || true
+          GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 "$REPO" proj
+          cd proj
+          git lfs pull --include="$SUB/pure-onyx_Data/**"
+          cd ..
+          du -sh "proj/$SUB/pure-onyx_Data"
+          mkdir -p game
+          mv "proj/$SUB"/*.txt "proj/$SUB"/*.ini game/ 2>/dev/null || true
+          mv "proj/$SUB/pure-onyx_Data" game/
+          rm -rf proj
+          echo "bundles: $(find game -name '*.bundle' | wc -l)"
+          df -h /
+
+      - name: Locate game data
+        run: |
+          set -euo pipefail
           G=$(find game -name globalgamemanagers | head -1)
-          if [ -z "$G" ]; then echo "globalgamemanagers not found"; find game -maxdepth 4 | head -80; exit 1; fi
+          if [ -z "$G" ]; then echo "globalgamemanagers not found"; find game -maxdepth 5 | head -80; exit 1; fi
           D=$(dirname "$G")
           A="$D/StreamingAssets/aa/StandaloneWindows64"
           if [ -d "$A" ]; then INPUT="$D;$A"; else INPUT="$D"; fi
