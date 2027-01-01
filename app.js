@@ -9,8 +9,16 @@ const list = (x) => (Array.isArray(x) ? x : []);
 const byId = (arr) => new Map(list(arr).map((x) => [idOf(x), x]));
 
 let cat = { characters: [], scenes: [], animations: [] };
+let animIndex = { glbs: {} };
 let viewer = null;
 let api = null;
+
+const glbStem = (glb) => String(glb || '').split('/').pop().replace(/\.glb$/i, '');
+const animFor = (ch) => {
+  if (!ch || !ch.glb) return null;
+  const e = animIndex && animIndex.glbs ? animIndex.glbs[glbStem(ch.glb)] : null;
+  return e && list(e.clips).length ? e : null;
+};
 
 async function load() {
   try {
@@ -19,6 +27,12 @@ async function load() {
     cat = await res.json();
   } catch (e) {
     cat = { error: String(e.message || e), characters: [], scenes: [], animations: [] };
+  }
+  try {
+    const r = await fetch('assets/anim/index.json', { cache: 'no-store' });
+    if (r.ok) animIndex = await r.json();
+  } catch (e) {
+    animIndex = { glbs: {} };
   }
 }
 
@@ -92,12 +106,12 @@ function characterView(id) {
     <div class="detail">
       <div class="stage">
         <div class="viewer" id="viewer"></div>
-        ${ch.glb ? '' : '<p class="err">No GLB linked for this character yet.</p>'}
+        ${ch.glb ? '' : '<p class="err">model not in game files</p>'}
         <div class="vctl" id="vctl"></div>
       </div>
       <aside>
-        <h3>Clips in model <small id="clipcount"></small></h3>
-        <div class="chips" id="modelclips"><em>${ch.glb ? 'loading model…' : 'no model'}</em></div>
+        <h3>Animation clips <small id="clipcount"></small></h3>
+        <div class="chips" id="modelclips"><em>${ch.glb ? 'loading model…' : 'model not in game files'}</em></div>
         ${filterInput('clipfilter', 'filter clips…', true)}
         <h3>Animations <small>${animItems.length}</small></h3>
         <div class="chips">${animItems.map((a) => chipLink('#/animation?id=', idOf(a), a.name || idOf(a))).join('') || '<em>none in catalog</em>'}</div>
@@ -202,6 +216,7 @@ function aboutView() {
       <p><b>1:1</b> means the site mirrors the game's own files: real models, real textures, real animation clips with the game's timing, real cast per scene.</p>
       <p>Source: Pure Onyx PC build${cat.version ? ` v${esc(cat.version)}` : ''}${cat.source_zip ? ` (${esc(cat.source_zip)})` : ''}.</p>
       <p>Dump: AssetStudioModCLI v0.20.0 — textures, sprites, audio, text, Animator FBX, split-object models — catalogued in <code>data/catalog.json</code>.</p>
+      <p>Animation clips: real <code>AnimationClip</code> assets dumped from the game bundles, retargeted bone-for-bone onto the model rigs and served as compact sidecars in <code>assets/anim/*.json</code>.</p>
       ${cat.coverage ? `<pre>${esc(typeof cat.coverage === 'string' ? cat.coverage : JSON.stringify(cat.coverage, null, 2))}</pre>` : ''}
     </div>`;
 }
@@ -234,10 +249,11 @@ function tick(t, d) {
   tm.textContent = t.toFixed(2) + 's';
 }
 
-function fillModelClips(names, clip) {
+function fillModelClips(infos, clip) {
   const box = document.getElementById('modelclips');
   const count = document.getElementById('clipcount');
   const filter = document.getElementById('clipfilter');
+  const names = list(infos).map((x) => (typeof x === 'string' ? { name: x } : x));
   if (count) count.textContent = names.length ? String(names.length) : '';
   if (filter) {
     filter.hidden = names.length <= 12;
@@ -245,17 +261,19 @@ function fillModelClips(names, clip) {
   }
   if (!box) return;
   if (!names.length) {
-    box.innerHTML = '<em>no clips in this model</em>';
+    box.innerHTML = '<em>No animation clips in the game files for this character.</em>';
     return;
   }
   box.innerHTML = names
-    .map((n) => `<button type="button" data-clip="${esc(n)}" class="${n === clip ? 'on' : ''}">${esc(n)}</button>`)
+    .map((n) => `<button type="button" data-clip="${esc(n.name)}" title="${n.dur ? Number(n.dur).toFixed(2) + 's' : ''}${n.loop ? ' · loop' : ''}" class="${n.name === clip ? 'on' : ''}">${esc(n.name)}${n.dur ? ` <small>${Number(n.dur).toFixed(1)}s</small>` : ''}</button>`)
     .join('');
   box.querySelectorAll('button').forEach((b) => {
     b.onclick = () => {
       if (!api) return;
       api.play(b.dataset.clip);
       box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      const pp = document.getElementById('pp');
+      if (pp) pp.textContent = api.playing ? 'pause' : 'play';
     };
   });
   if (filter) {
@@ -268,7 +286,7 @@ function fillModelClips(names, clip) {
   }
 }
 
-async function mountPlayer(url, clip) {
+async function mountPlayer(url, animFile, clip) {
   buildTransport();
   const holder = document.getElementById('viewer');
   if (!holder || !url) return;
@@ -286,6 +304,7 @@ async function mountPlayer(url, clip) {
   api = null;
   viewer = mod.mountViewer(holder, {
     url,
+    animFile,
     clip,
     onReady: (a) => {
       api = a;
@@ -293,7 +312,7 @@ async function mountPlayer(url, clip) {
         const box = document.getElementById('modelclips');
         if (box) box.innerHTML = '<em>model failed to load</em>';
       } else {
-        fillModelClips(a.clips, clip);
+        fillModelClips(a.clipInfo, a.currentClip || clip);
       }
       const pp = document.getElementById('pp');
       if (pp) pp.textContent = a.playing ? 'pause' : 'play';
@@ -325,13 +344,19 @@ function mountFromRoute(rt) {
   wireListFilter();
   if (rt.path === 'character') {
     const ch = byId(cat.characters).get(rt.id);
-    if (ch && ch.glb) mountPlayer(ch.glb, null);
+    if (ch && ch.glb) {
+      const an = animFor(ch);
+      mountPlayer(ch.glb, an ? an.file : null, null);
+    }
   } else if (rt.path === 'animation') {
     const a = byId(cat.animations).get(rt.id);
     if (!a) return;
     const ch = byId(cat.characters).get(idOf(a.character));
     const url = a.glb || (ch && ch.glb) || null;
-    if (url) mountPlayer(url, a.clip || a.name || null);
+    if (url) {
+      const an = animFor(ch);
+      mountPlayer(url, an ? an.file : null, a.clip || a.name || null);
+    }
   }
 }
 
