@@ -10,7 +10,7 @@ on:
         description: Addressables catalog.bin URL for this version
         default: https://media.githubusercontent.com/media/Coolsbiii/Project-v1/main/PURE%20ONYX_0.150.0/pure-onyx_Data/StreamingAssets/aa/catalog.bin
       glb_tag:
-        description: Release tag with .glb rigs (empty = no GLB integration)
+        description: Release tag with .glb models (empty = no GLB integration)
         default: ''
 
 permissions:
@@ -74,7 +74,7 @@ jobs:
           python3 -m pip install --quiet pillow
           python3 tools/pick_thumbs.py --dump dump --out-thumbs assets/thumbs --out-json work/thumbs.json
 
-      - name: Download GLB rigs
+      - name: Download GLB models
         if: inputs.glb_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,8 +86,11 @@ jobs:
           while IFS= read -r n; do
             [ -n "$n" ] || continue
             curl -fsSL --retry 3 -o "glb/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GT/$n"
+            echo "got $n $(stat -c%s "glb/$n")"
           done < glb_list.txt
           echo "glb files: $(ls glb/*.glb 2>/dev/null | wc -l)"
+          du -sh glb
+          df -h /
 
       - name: Catalog build
         env:
@@ -95,12 +98,11 @@ jobs:
           GT: ${{ inputs.glb_tag }}
         run: |
           set -euo pipefail
-          EXTRA=""
+          python3 tools/catalog.py --manifest dump/manifest.json --db work/db.json --index data/onyx_index.json --thumbs-dir assets/thumbs --version "$V" --source "Coolsbiii/Project-v1 PURE ONYX_$V" -o data/catalog.json
           if [ -n "$GT" ] && ls glb/*.glb > /dev/null 2>&1; then
-            EXTRA="--glbs glb --glb-base https://github.com/$GITHUB_REPOSITORY/releases/download/$GT"
+            python3 tools/glb_link.py data/catalog.json glb --base "https://github.com/$GITHUB_REPOSITORY/releases/download/$GT"
           fi
-          python3 tools/catalog.py --manifest dump/manifest.json --db work/db.json --index data/onyx_index.json --thumbs-dir assets/thumbs --version "$V" --source "Coolsbiii/Project-v1 PURE ONYX_$V" $EXTRA -o data/catalog.json
-          python3 -c "import json; d=json.load(open('data/catalog.json')); print('counts', d['counts'])"
+          python3 -c "import json; d=json.load(open('data/catalog.json')); print('counts', d['counts']); print('glbs', d['coverage'].get('glbs'), 'linked', d['coverage'].get('glb_linked'), 'unmatched', len(d['coverage'].get('glb_unmatched') or []))"
 
       - name: Commit + push
         run: |

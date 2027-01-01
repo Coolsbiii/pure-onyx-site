@@ -7,11 +7,14 @@ on:
         description: Pure Onyx version label
         default: 0.150.0
       models_tag:
-        description: Release tag holding animator.tar.part-* FBX from the models workflow
+        description: Release tag with models.tar.part-* from the models workflow
         default: models-0.150.0
       glb_tag:
         description: Release tag to publish .glb files to
         default: assets-0.150.0
+      model_dirs:
+        description: 'models/<dir> names to convert, separated by ;'
+        default: 'Onyx;Onyx_101__lod;Onyx_97__lod;BunnyBat;BunnyBlade;Charger;DKDoll;FKDoll;FemCop;GhoulShambler;PoliceBoss;PoliceGuy;PreyBoyCowl;PreyBoyFat;RingGirl;Semi;SpiderHatchling;SpiderThick;SpiderThin;SpiderThinElite;SplicerBiker;SplicerBrute;SplicerChain;SplicerLooter;SplicerRunt;SplicerThug;StreetLordWraxe;SyndAssassin;SyndGirl;SyndGirl_Phantom;Vioreaper;Vioreaper Elite;WormLarge;WormSmall;BallDrone'
 
 permissions:
   contents: write
@@ -34,32 +37,44 @@ jobs:
           large-packages: true
           swap-storage: true
 
-      - name: Download animator FBX
+      - name: Download models + extract character rigs
         env:
           GH_TOKEN: ${{ github.token }}
           MT: ${{ inputs.models_tag }}
+          DIRS: ${{ inputs.model_dirs }}
         run: |
           set -euo pipefail
           mkdir -p dl out glb
           gh release view "$MT" --json assets -q '.assets[].name' > dl/assets.txt
           cat dl/assets.txt
-          grep -E '^(animator\.tar\.part-|report\.txt)' dl/assets.txt > dl/want.txt || true
+          grep -E '^models\.tar\.part-' dl/assets.txt > dl/want.txt || true
           while IFS= read -r n; do
             [ -n "$n" ] || continue
-            [ -s "dl/$n" ] || curl -fsSL --retry 3 -o "dl/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/$MT/$n"
+            curl -fsSL --retry 3 -o "dl/$n" "https://github.com/$GITHUB_REPOSITORY/releases/download/$MT/$n"
             echo "got $n $(stat -c%s "dl/$n")"
           done < dl/want.txt
-          ls dl/animator.tar.part-* > /dev/null
-          cat dl/animator.tar.part-* | tar -xf - -C out
-          echo "fbx: $(find out/animator -name '*.fbx' | wc -l)"
-          cp dl/report.txt models-report.txt 2>/dev/null || true
+          [ -s dl/models.tar.part-aa ] || { echo "no models.tar.part-* in $MT" >&2; exit 1; }
+          pats=()
+          IFS=';' read -r -a dirs <<< "$DIRS"
+          for d in "${dirs[@]}"; do
+            d="${d#"${d%%[![:space:]]*}"}"
+            d="${d%"${d##*[![:space:]]}"}"
+            [ -n "$d" ] || continue
+            pats+=("models/$d/*")
+          done
+          printf 'extract: %s\n' "${pats[@]}"
+          cat dl/models.tar.part-* | tar -xf - -C out --wildcards "${pats[@]}"
+          rm -rf dl
+          echo "fbx: $(find out/models -name '*.fbx' | wc -l)"
+          find out/models -name '*.fbx' | sort
+          du -sh out/models
           df -h /
 
       - name: FBX -> GLB
         run: |
           set -euo pipefail
-          FBX_TIMEOUT=900 MAX_FBX_MB=0 bash tools/fbx2glb.sh out/animator glb
-          ls -l glb | head -30
+          FBX_TIMEOUT=1500 MAX_FBX_MB=0 bash tools/fbx2glb.sh out/models glb
+          ls -l glb | head -50
           du -sh glb
           {
             echo "version=${{ inputs.version }}"
@@ -69,7 +84,8 @@ jobs:
             echo "--- sizes"
             ls -l glb/*.glb 2>/dev/null | head -200
           } > glb-report.txt
-          head -40 glb-report.txt
+          head -60 glb-report.txt
+          rm -rf out
 
       - name: Publish GLBs to release
         env:
@@ -79,11 +95,12 @@ jobs:
         run: |
           set -euo pipefail
           gh release view "$GT" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
-            gh release create "$GT" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx $V GLB rigs (FBX2glTF)" \
-              --notes "Animator rig FBX converted to GLB with FBX2glTF (animations kept). Used by the site viewer."
+            gh release create "$GT" --repo "$GITHUB_REPOSITORY" --title "Pure Onyx $V character GLBs (FBX2glTF)" \
+              --notes "Character model FBX (models stage, splitObjects) converted to GLB with FBX2glTF. Used by the site viewer."
           gh release upload "$GT" glb-report.txt --clobber --repo "$GITHUB_REPOSITORY"
           for f in glb/*.glb; do
             [ -f "$f" ] || continue
             gh release upload "$GT" "$f" --clobber --repo "$GITHUB_REPOSITORY"
+            echo "uploaded $(basename "$f") $(stat -c%s "$f")"
           done
-          gh release view "$GT" --repo "$GITHUB_REPOSITORY" | head -20
+          gh release view "$GT" --repo "$GITHUB_REPOSITORY" | head -30
