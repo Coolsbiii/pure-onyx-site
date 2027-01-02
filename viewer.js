@@ -382,6 +382,9 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       // Shared camera framing (same as scene page).
       applyFrame(camera, controls, disc, box, 1, el);
 
+      el.dataset.modelPos = model.position.toArray().map(v=>v.toFixed(4)).join(',');
+      el.dataset.modelScale = model.scale.x.toFixed(4);
+      let _mc = 0; model.traverse((o)=>{if(o.isMesh)_mc++;}); el.dataset.meshFinal = String(_mc);
       ready = true;
       hideSpin();
       el.dataset.ready = '1';
