@@ -30,6 +30,7 @@ const HIDE_NODE = [
   /Jacket_Open/i,
   /SuitTorn/i,                  // torn-suit (damage) variants
   /Debug/i, /Visualizer$/i,
+  /^Glow$/i, /^_Glow$/i,
 ];
 // Helper materials the game renders with its own shaders (outline hull, debug).
 const HIDE_MAT = /outline|debug/i;
