@@ -53,7 +53,11 @@ async function load() {
   }
   try {
     const r = await fetch('data/scenes.json', { cache: 'no-store' });
-    if (r.ok) sceneScripts = await r.json();
+    if (r.ok) {
+      // keep the same object: makeViews() captured it at startup
+      const d = await r.json();
+      sceneScripts.scenes = d.scenes || {};
+    }
   } catch (e) {
     sceneScripts = { scenes: {} };
   }
