@@ -574,43 +574,73 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
           r.actions.set(name, act);
         }
       }
-      roles.forEach((r) => { if (r.mixer) r.mixer.update(0); });
-      // union bounds of the whole cast (relative placement stays as in game)
-      castGroup.updateMatrixWorld(true);
+      // Sample the visible skeleton across every step so the camera frames the
+      // whole scene action, then park on step 0 again.
+      const bv = new THREE.Vector3();
+      const pts = [];
+      const sample = () => {
+        castGroup.updateMatrixWorld(true);
+        roles.forEach((r) => {
+          if (!r.model) return;
+          r.model.updateMatrixWorld(true);
+          const bm = (r.model.userData && r.model.userData.bones) || new Map();
+          for (const b of bm.values()) { b.getWorldPosition(bv); pts.push(bv.x, bv.y, bv.z); }
+        });
+      };
+      const nSteps = Math.min(steps.length, 14);
+      for (let si = 0; si < nSteps; si++) {
+        api.playStep(si);
+        for (const f of [0, 0.5, 0.995]) {
+          roles.forEach((r) => { if (r.mixer) r.mixer.update(Math.max(0.0001, stepDur * f)); });
+          sample();
+        }
+      }
+      api.playStep(0);
+      roles.forEach((r) => { if (r.mixer) r.mixer.update(0.0001); });
+      // robust frame: 4..96 percentile of every bone axis across the whole
+      // action (drops helper roots and stray tips, fits the bodies)
+      const pct = (arr, q) => { const a = arr.slice().sort((x, y) => x - y); return a[Math.max(0, Math.min(a.length - 1, Math.floor((a.length - 1) * q)))]; };
+      const xs = [], ys = [], zs = [];
+      for (let k = 0; k < pts.length; k += 3) { xs.push(pts[k]); ys.push(pts[k + 1]); zs.push(pts[k + 2]); }
       const box = new THREE.Box3();
-      roles.forEach((r) => { if (r.model) box.union(new THREE.Box3().setFromObject(r.model)); });
-      if (box.isEmpty()) box.set(new THREE.Vector3(-0.6, 0, -0.6), new THREE.Vector3(0.6, 1.8, 0.6));
+      if (pts.length) {
+        box.set(
+          bv.set(pct(xs, 0.04), pct(ys, 0.02), pct(zs, 0.04)).clone(),
+          bv.set(pct(xs, 0.96), pct(ys, 0.98), pct(zs, 0.96)).clone()
+        );
+      } else {
+        box.set(bv.set(-0.02, 0, -0.02).clone(), bv.set(0.02, 0.02, 0.02).clone());
+      }
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      // Scale the cast by body height (models come in different native units), so
-      // every role keeps its game-authored relative placement at life size.
-      let bodyH = 0;
-      roles.forEach((r) => {
-        if (!r.model) return;
-        const rb = new THREE.Box3().setFromObject(r.model).getSize(new THREE.Vector3());
-        bodyH = Math.max(bodyH, rb.y, Math.min(rb.x, rb.z));
-      });
-      const s = 2.0 / Math.max(bodyH, size.y, 1e-4);
+      // One global scale for the whole cast: GLBs, clip root positions and rigs
+      // share the same units (0.01 unit = 1 m), so 100 gives life size, real
+      // spacing and real human-vs-monster proportions.
+      const s = 100;
       castGroup.scale.setScalar(s);
-      castGroup.position.copy(center.clone().multiplyScalar(-s));
-      castGroup.position.y += (size.y * s) / 2;
-      const top = size.y * s;
-      const wide = Math.max(size.x, size.z) * s;
-      disc.scale.setScalar(Math.max(0.8, wide / 1.6));
-      controls.target.set(0, top / 2, 0);
+      const top = size.y * s + 0.4;
+      const wide = Math.max(size.x, size.z) * s + 0.4;
+      const tx = center.x * s;
+      const ty = center.y * s + 0.1;
+      const tz = center.z * s;
+      disc.position.set(tx, Math.min(0, (center.y - size.y / 2) * s), tz);
+      disc.scale.setScalar(Math.max(1.0, wide / 1.6));
+      controls.target.set(tx, ty, tz);
       const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
       const tv = Math.tan(THREE.MathUtils.degToRad(19));
-      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * 1.25 + 0.4;
+      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * 1.12 + 0.35;
       controls.minDistance = Math.max(0.35, dist * 0.2);
-      controls.maxDistance = Math.max(40, dist * 4);
-      camera.position.set(dist * 0.18, top / 2 + dist * 0.18, dist * 0.95);
+      controls.maxDistance = Math.max(60, dist * 4);
+      camera.near = Math.max(0.01, dist / 200);
+      camera.far = Math.max(5000, dist * 20);
+      camera.updateProjectionMatrix();
+      camera.position.set(tx + dist * 0.16, ty + dist * 0.2, tz + dist * 0.95);
       camera.lookAt(controls.target);
       controls.update();
 
       ready = true;
       if (spin.parentNode) spin.remove();
       el.dataset.ready = '1';
-      if (steps.length) api.playStep(0);
       if (onReady) onReady(api);
     } catch (e) {
       const msg = String((e && e.message) || e || 'scene failed');
