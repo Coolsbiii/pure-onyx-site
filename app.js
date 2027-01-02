@@ -143,7 +143,7 @@ async function mountPlayer(url, animFile, clip) {
   if (!holder || !url) return;
   let mod;
   try {
-    mod = await import('./viewer.js?v=223');
+    mod = await import('./viewer.js?v=224');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -253,7 +253,7 @@ async function mountSceneRoute(s, sc) {
   });
   let mod;
   try {
-    mod = await import('./viewer.js?v=223');
+    mod = await import('./viewer.js?v=224');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -315,7 +315,7 @@ function mountFromRoute(rt) {
     const a = byId(cat.animations).get(rt.id);
     if (!a) return;
     const { ch, e, match } = V.playableClipFor(cat, a);
-    if (match && ch.glb) mountPlayer(ch.glb, e.file, match.name);
+    if (match && ch.glb) mountPlayer(ch.glb, e.file, null);
   }
 }
 
