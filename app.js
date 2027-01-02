@@ -13,6 +13,7 @@ const baseName = (p) => String(p || '').split('/').pop();
 
 let cat = { characters: [], scenes: [], animations: [] };
 let animIndex = { glbs: {} };
+let sceneScripts = { scenes: {} };
 let viewer = null;
 let api = null;
 
@@ -33,7 +34,7 @@ const chipLink = (href, id, label, extra = '') =>
 const filterInput = (id, placeholder, hidden = false) =>
   `<input id="${id}" class="filter" type="search" placeholder="${esc(placeholder)}" autocomplete="off"${hidden ? ' hidden' : ''}>`;
 
-const V = makeViews({ esc, idOf, list, byId, baseName, animFor, clipCount, chipLink, empty, crumb, filterInput });
+const V = makeViews({ esc, idOf, list, byId, baseName, animFor, clipCount, chipLink, empty, crumb, filterInput, sceneScripts });
 
 // The catalog and clip index load once; a GLB is fetched only when a character page opens.
 async function load() {
@@ -50,6 +51,12 @@ async function load() {
   } catch (e) {
     animIndex = { glbs: {} };
   }
+  try {
+    const r = await fetch('data/scenes.json', { cache: 'no-store' });
+    if (r.ok) sceneScripts = await r.json();
+  } catch (e) {
+    sceneScripts = { scenes: {} };
+  }
 }
 
 function route() {
@@ -59,11 +66,12 @@ function route() {
   return { path: path.replace(/\/+$/, ''), id: q.get('id') || '', clip: q.get('clip') || '' };
 }
 
-function buildTransport(hasModel) {
+function buildTransport(hasModel, isScene = false) {
   const ctl = document.getElementById('vctl');
   if (!ctl) return;
   if (!hasModel) { ctl.innerHTML = ''; return; }
   ctl.innerHTML = `<button id="pp" type="button">play</button>
+    ${isScene ? '<button id="stepPrev" type="button" title="previous step">◀ step</button><button id="stepNext" type="button" title="next step">step ▶</button>' : ''}
     <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="seek">
     <span id="tm">0.00s</span>
     <select id="spd" aria-label="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>`;
@@ -131,7 +139,7 @@ async function mountPlayer(url, animFile, clip) {
   if (!holder || !url) return;
   let mod;
   try {
-    mod = await import('./viewer.js?v=191');
+    mod = await import('./viewer.js?v=195');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -205,6 +213,80 @@ function wireCastPick(cast) {
   });
 }
 
+function wireStepButtons(a) {
+  const box = document.getElementById('modelclips');
+  if (!box || box.dataset.wired) return;
+  box.querySelectorAll('button[data-step]').forEach((b) => {
+    b.onclick = () => {
+      if (!api) return;
+      api.playStep(Number(b.dataset.step));
+      markStep(b.dataset.step);
+      const pp = document.getElementById('pp');
+      if (pp) pp.textContent = api.playing ? 'pause' : 'play';
+    };
+  });
+  box.dataset.wired = '1';
+}
+
+function markStep(i) {
+  const box = document.getElementById('modelclips');
+  if (!box) return;
+  box.querySelectorAll('button[data-step]').forEach((b) => b.classList.toggle('on', b.dataset.step === String(i)));
+  const note = document.getElementById('scenecast');
+  if (note) note.textContent = 'Step ' + (Number(i) + 1) + ' of ' + box.querySelectorAll('button[data-step]').length + ' · real game scene clips — drag to turn';
+}
+
+async function mountSceneRoute(s, sc) {
+  buildTransport(true, true);
+  const holder = document.getElementById('viewer');
+  if (!holder) return;
+  const chars = byId(cat.characters);
+  const actors = list(sc.roles).map((cid) => {
+    const c = chars.get(idOf(cid));
+    return { glb: c && c.glb ? c.glb : null, name: (c && (c.name || idOf(c))) || idOf(cid) };
+  });
+  let mod;
+  try {
+    mod = await import('./viewer.js?v=195');
+  } catch (e) {
+    holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
+    return;
+  }
+  if (viewer) {
+    viewer.dispose();
+    viewer = null;
+  }
+  api = null;
+  viewer = mod.mountScene(holder, {
+    actors,
+    clipsFile: 'assets/anim/scenes/' + encodeURIComponent(idOf(s)) + '.json',
+    steps: list(sc.steps),
+    onReady: (a) => {
+      api = a;
+      const pp = document.getElementById('pp');
+      if (holder.dataset.error) {
+        const box = document.getElementById('modelclips');
+        if (box) box.innerHTML = `<em>scene failed to load: ${esc(holder.dataset.error)}</em>`;
+        if (pp) pp.disabled = true;
+        return;
+      }
+      if (!a.clips || !a.clips.length) {
+        const box = document.getElementById('modelclips');
+        if (box) box.innerHTML = '<em>No playable clip in the game files for this scene.</em>';
+      } else {
+        wireStepButtons(a);
+        markStep(Math.max(0, a.step));
+      }
+      if (pp) pp.textContent = a.playing ? 'pause' : 'play';
+      const prevB = document.getElementById('stepPrev');
+      const nextB = document.getElementById('stepNext');
+      if (prevB) prevB.onclick = () => { if (!api) return; api.prev(); markStep(api.step); };
+      if (nextB) nextB.onclick = () => { if (!api) return; api.next(); markStep(api.step); };
+    },
+    onTick: tick,
+  });
+}
+
 function mountFromRoute(rt) {
   if (rt.path === '' || rt.path === 'home') wireFilter('homesearch', 'homegrid', 'homecount');
   else if (rt.path === 'characters' || rt.path === 'scenes' || rt.path === 'animations') wireFilter('listfilter', 'listgrid');
@@ -216,6 +298,8 @@ function mountFromRoute(rt) {
   } else if (rt.path === 'scene') {
     const s = byId(cat.scenes).get(rt.id);
     if (!s) return;
+    const sc = sceneScripts.scenes ? sceneScripts.scenes[idOf(s)] : null;
+    if (sc && list(sc.steps).length) { mountSceneRoute(s, sc); return; }
     const cast = V.playableCast(cat, s);
     if (!cast.length) return;
     const ch = cast[0];
