@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=6';
+import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=5';
 
 const baseName = (p) => String(p || '').split('/').pop();
 const sanitizeNode = (s) => String(s).replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
@@ -571,14 +571,6 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
             break;
           }
         } catch (e) { /* keep default placement */ }
-        // Ground the actor: put feet on y=0 (game units) unless the clip lifts them.
-        try {
-          model.updateMatrixWorld(true);
-          const bb = new THREE.Box3().setFromObject(model);
-          if (!bb.isEmpty() && isFinite(bb.min.y)) {
-            model.position.y -= bb.min.y;
-          }
-        } catch (e) { /* keep */ }
         castGroup.add(model);
         const r = roles[i];
         r.model = model;
@@ -595,47 +587,63 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
           r.actions.set(name, act);
         }
       }
-      // Frame the whole cast at step 0 (first step): bounding box of all mounted
-      // actors, camera distance/target/fov so the cast fills ~70% of the frame.
-      // Camera does NOT re-frame on step changes (smooth, no jumps).
+      // Sample the visible skeleton across every step so the camera frames the
+      // whole scene action, then park on step 0 again.
+      const bv = new THREE.Vector3();
+      const pts = [];
+      const sample = () => {
+        castGroup.updateMatrixWorld(true);
+        roles.forEach((r) => {
+          if (!r.model) return;
+          r.model.updateMatrixWorld(true);
+          const bm = (r.model.userData && r.model.userData.bones) || new Map();
+          for (const b of bm.values()) { b.getWorldPosition(bv); pts.push(bv.x, bv.y, bv.z); }
+        });
+      };
+      const nSteps = Math.min(steps.length, 14);
+      for (let si = 0; si < nSteps; si++) {
+        api.playStep(si);
+        for (const f of [0, 0.5, 0.995]) {
+          roles.forEach((r) => { if (r.mixer) r.mixer.update(Math.max(0.0001, stepDur * f)); });
+          sample();
+        }
+      }
       api.playStep(0);
       roles.forEach((r) => { if (r.mixer) r.mixer.update(0.0001); });
-      castGroup.updateMatrixWorld(true);
-      const bv = new THREE.Vector3();
+      // robust frame: 4..96 percentile of every bone axis across the whole
+      // action (drops helper roots and stray tips, fits the bodies)
+      const pct = (arr, q) => { const a = arr.slice().sort((x, y) => x - y); return a[Math.max(0, Math.min(a.length - 1, Math.floor((a.length - 1) * q)))]; };
+      const xs = [], ys = [], zs = [];
+      for (let k = 0; k < pts.length; k += 3) { xs.push(pts[k]); ys.push(pts[k + 1]); zs.push(pts[k + 2]); }
       const box = new THREE.Box3();
-      let hasBox = false;
-      roles.forEach((r) => {
-        if (!r.model) return;
-        r.model.updateMatrixWorld(true);
-        const mb = new THREE.Box3().setFromObject(r.model);
-        if (mb.isEmpty() || !isFinite(mb.min.x)) return;
-        if (!hasBox) { box.copy(mb); hasBox = true; } else { box.union(mb); }
-      });
-      if (!hasBox) {
-        box.set(bv.set(-0.5, 0, -0.5).clone(), bv.set(0.5, 1.8, 0.5).clone());
+      if (pts.length) {
+        box.set(
+          bv.set(pct(xs, 0.04), pct(ys, 0.02), pct(zs, 0.04)).clone(),
+          bv.set(pct(xs, 0.96), pct(ys, 0.98), pct(zs, 0.96)).clone()
+        );
+      } else {
+        box.set(bv.set(-0.02, 0, -0.02).clone(), bv.set(0.02, 0.02, 0.02).clone());
       }
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       // One global scale for the whole cast: GLBs, clip root positions and rigs
-      // share the same units (0.01 unit = 1 m), so 100 gives life size.
+      // share the same units (0.01 unit = 1 m), so 100 gives life size, real
+      // spacing and real human-vs-monster proportions.
       const s = 100;
       castGroup.scale.setScalar(s);
-      const top = size.y * s;
-      const wide = Math.max(size.x, size.z) * s;
+      const top = size.y * s + 0.4;
+      const wide = Math.max(size.x, size.z) * s + 0.4;
       const tx = center.x * s;
-      const ty = center.y * s;
+      const ty = center.y * s + 0.1;
       const tz = center.z * s;
       disc.position.set(tx, Math.min(0, (center.y - size.y / 2) * s), tz);
       disc.scale.setScalar(Math.max(1.0, wide / 1.6));
       controls.target.set(tx, ty, tz);
       const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
       const tv = Math.tan(THREE.MathUtils.degToRad(19));
-      // Fill ~70% of frame: target 70% coverage.
-      const fillFactor = 1.0 / 0.70;
-      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * fillFactor * 1.05 + 0.3;
+      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * 1.12 + 0.35;
       controls.minDistance = Math.max(0.35, dist * 0.2);
       controls.maxDistance = Math.max(60, dist * 4);
-      camera.fov = 38;
       camera.near = Math.max(0.01, dist / 200);
       camera.far = Math.max(5000, dist * 20);
       camera.updateProjectionMatrix();
