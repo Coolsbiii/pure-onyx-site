@@ -298,8 +298,23 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
           if (mr.ok) tints = await mr.json();
         } catch (e) { /* no tint table: plain texture look */ }
       }
+      // Count meshes before prep.
+      let meshCountBefore = 0;
+      const matNames = new Set();
+      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } });
+      // Optional: disable tints for testing (?notint in URL).
+      const disableTint = /[?&]notint=1/.test(location.search + location.hash);
+      if (disableTint) tints = null;
       prepModel(model, renderer, tints);
       scene.add(model);
+      // Count meshes after prep.
+      let meshCountAfter = 0;
+      let visibleMeshes = 0;
+      model.traverse((o) => { if (o.isMesh) { meshCountAfter++; if (o.visible) visibleMeshes++; } });
+      el.dataset.meshCount = String(meshCountBefore);
+      el.dataset.meshAfter = String(meshCountAfter);
+      el.dataset.visibleMeshes = String(visibleMeshes);
+      el.dataset.materials = [...matNames].join(',');
       const disc = shadowDisc();
       scene.add(disc);
       // Clips baked into the GLB itself (none so far) plus the sidecar JSON.
