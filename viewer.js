@@ -364,21 +364,20 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       if (mixer) mixer.update(0);
       // Scale to ~1.8 units tall first, then ground.
       const isHeli = /helicopter|drone|helidrone/i.test(url);
-      let box = isHeli ? allVisibleBox(model) : fitBounds(model);
+      // NO fitBounds: use a simple box from all meshes.
+      model.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
       const s = 1.8 / Math.max(size.x, size.y, size.z, 1e-4);
       model.scale.setScalar(s);
-      // Ground: put feet on y=0 after scaling.
-      box = isHeli ? allVisibleBox(model) : fitBounds(model);
-      if (box && !box.isEmpty() && isFinite(box.min.y)) {
-        model.position.y -= box.min.y;
-      }
+      model.position.y -= box.min.y * s;
       // Recompute box after scaling+grounding for camera framing.
-      box = isHeli ? allVisibleBox(model) : fitBounds(model);
-      const dsize = box.getSize(new THREE.Vector3());
+      model.updateMatrixWorld(true);
+      const box2 = new THREE.Box3().setFromObject(model);
+      const dsize = box2.getSize(new THREE.Vector3());
       disc.scale.setScalar(Math.max(0.55, (Math.max(dsize.x, dsize.z)) / 2.2));
       // Shared camera framing (same as scene page).
-      applyFrame(camera, controls, disc, box, 1, el);
+      applyFrame(camera, controls, disc, box2, 1, el);
 
       el.dataset.modelPos = model.position.toArray().map(v=>v.toFixed(4)).join(',');
       el.dataset.modelScale = model.scale.x.toFixed(4);
