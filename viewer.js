@@ -1,1 +1,1 @@
-PLACEHOLDER
+// Minimal three.js GLB viewer placeholder
