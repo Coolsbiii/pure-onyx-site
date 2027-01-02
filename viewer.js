@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=7';
+import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=6';
 // Compute box from ALL visible meshes (no far-mesh filtering) for models like Helidrone.
 function allVisibleBox(model) {
   model.updateMatrixWorld(true);
@@ -140,9 +140,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   const setSpin = (t) => { spinTxt.textContent = t; };
   const hideSpin = () => { if (spin.parentNode) spin.remove(); };
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-  const __testCube = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshBasicMaterial({color: 0x00ff00}));
-  __testCube.position.set(0, 0.9, 0);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // ACES tone mapping keeps bright textures (white hair, pale skin) from blowing out.
@@ -151,7 +149,6 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.add(__testCube);
   scene.background = null; // the page gradient shows through (alpha canvas)
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 5000);
   camera.position.set(0, 1.4, 3.6);
@@ -305,42 +302,25 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       let meshCountBefore = 0;
       const matNames = new Set();
       const hiddenNames = [];
-      const hideReasons = {};
-      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; const matched = HIDE_NODE.filter((r) => r.test(o.name)); if (matched.length) { hiddenNames.push(o.name); matched.forEach((r) => { const k = r.source; hideReasons[k] = (hideReasons[k] || 0) + 1; }); } } });
-      // Track which T-matches are not simple T2/T4/T6
-      const tMatches = [...new Set(hiddenNames.filter((n) => /T[246](?:_|$)/.test(n)))];
-      el.dataset.tMatches = tMatches.slice(0, 20).join(' | ');
-      // Track non-hidden mesh names (the ones that will be visible)
-      const allMeshes = [];
-      model.traverse((o) => { if (o.isMesh && o.name) allMeshes.push(o.name); });
-      const nonHidden = allMeshes.filter((n) => !/T[246](?:_|$)/i.test(n) && !/_dmg(?:_lvl_\d+)?$/i.test(n) && !/liquid_/i.test(n) && !/censor_?mesh/i.test(n) && !/_H_Up$/i.test(n) && !/_H_Thigh$/i.test(n) && !/HShorts/i.test(n) && !/HBunny_/i.test(n) && !/Flip$/i.test(n) && !/_Flat_?Feet$/i.test(n) && !/_FlatFoot$/i.test(n) && !/(?:FutaPanel|NormalPanel)$/i.test(n) && !/Gun_2_/i.test(n) && !/Jacket_Open/i.test(n) && !/SuitTorn/i.test(n) && !/Debug/i.test(n) && !/Visualizer$/i.test(n) && !/^Glow$/i.test(n) && !/^_Glow$/i.test(n));
-      el.dataset.nonHiddenSample = [...new Set(nonHidden)].slice(0, 15).join(' | ');
-      el.dataset.hideReasons = JSON.stringify(hideReasons);
-      el.dataset.hiddenSample = hiddenNames.slice(0, 10).join(' | ');
-      console.log('HIDDEN:', hiddenNames.length, hiddenNames.slice(0, 10));
-      el.dataset.hiddenCount = String(hiddenNames.length);
+      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/T[246](?:_|$)/i,/_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; if (HIDE_NODE.some((r) => r.test(o.name))) hiddenNames.push(o.name); } });
+      el.dataset.hiddenNodes = hiddenNames.slice(0, 20).join(',');
       // Optional: disable tints for testing (?notint in URL).
       const disableTint = /[?&]notint=1/.test(location.search + location.hash);
       if (disableTint) tints = null;
       prepModel(model, renderer, tints);
       scene.add(model);
-      model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m) { m.color = new THREE.Color(0xff0000); m.map = null; m.emissive = new THREE.Color(0xff0000); m.emissiveIntensity = 1; } }); } } });
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
       const visibleNames = [];
       model.traverse((o) => { if (o.isMesh) { meshCountAfter++; if (o.visible) { visibleMeshes++; if (visibleNames.length < 15) visibleNames.push(o.name || '(unnamed)'); } } });
-      console.log('VISIBLE:', visibleMeshes, visibleNames.slice(0, 10));
-      el.dataset.visibleNames = visibleNames.join(',') || '(none)';
+      el.dataset.visibleNames = visibleNames.join(',');
       el.dataset.meshCount = String(meshCountBefore);
       el.dataset.meshAfter = String(meshCountAfter);
       el.dataset.visibleMeshes = String(visibleMeshes);
       el.dataset.materials = [...matNames].join(',');
       const disc = shadowDisc();
-      // scene.add(disc);
-      const testCube = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), new THREE.MeshBasicMaterial({color: 0x00ff00}));
-      testCube.position.set(0, 0.9, 0);
-      scene.add(testCube);
+      scene.add(disc);
       // Clips baked into the GLB itself (none so far) plus the sidecar JSON.
       mixer = new THREE.AnimationMixer(model);
       actions = new Map();
@@ -368,28 +348,24 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       // Frame the model AFTER the first clip is applied at t=0: some exports only
       // report real skinned bounds once posed (SplicerChain's bind boxes are 100x too small).
       if (mixer) mixer.update(0);
-      // Scale to ~1.8 units tall first, then ground.
+      // Scale to ~1.8 units tall first, then ground (no re-center).
       const isHeli = /helicopter|drone|helidrone/i.test(url);
-      // NO fitBounds: use a simple box from all meshes.
-      model.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(model);
+      let box = isHeli ? allVisibleBox(model) : fitBounds(model);
       const size = box.getSize(new THREE.Vector3());
       const s = 1.8 / Math.max(size.x, size.y, size.z, 1e-4);
       model.scale.setScalar(s);
-      model.position.y -= box.min.y * s;
+      // Ground: put feet on y=0 after scaling.
+      box = isHeli ? allVisibleBox(model) : fitBounds(model);
+      if (box && !box.isEmpty() && isFinite(box.min.y)) {
+        model.position.y -= box.min.y;
+      }
       // Recompute box after scaling+grounding for camera framing.
-      model.updateMatrixWorld(true);
-      const box2 = new THREE.Box3().setFromObject(model);
-      const dsize = box2.getSize(new THREE.Vector3());
+      box = isHeli ? allVisibleBox(model) : fitBounds(model);
+      const dsize = box.getSize(new THREE.Vector3());
       disc.scale.setScalar(Math.max(0.55, (Math.max(dsize.x, dsize.z)) / 2.2));
-      // Skip applyFrame for debugging: use default camera.
-      controls.target.set(0, 0.9, 0);
-      camera.position.set(0, 1.4, 3.6);
-      camera.lookAt(controls.target);
+      // Shared camera framing (same as scene page).
+      applyFrame(camera, controls, disc, box, 1, el);
 
-      el.dataset.modelPos = model.position.toArray().map(v=>v.toFixed(4)).join(',');
-      el.dataset.modelScale = model.scale.x.toFixed(4);
-      let _mc = 0; model.traverse((o)=>{if(o.isMesh)_mc++;}); el.dataset.meshFinal = String(_mc);
       ready = true;
       hideSpin();
       el.dataset.ready = '1';
@@ -422,14 +398,11 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     }
   );
 
-  console.log('STARTING RENDER LOOP');
   renderer.setAnimationLoop(() => {
-    console.log('FRAME');
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
     controls.update();
     renderer.render(scene, camera);
-    if (Math.random() < 0.01) console.log('rendering, scene children:', scene.children.length);
     if (onTick && current) onTick(current.time, current.getClip().duration);
   });
 
