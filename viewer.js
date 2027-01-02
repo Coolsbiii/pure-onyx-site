@@ -321,6 +321,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       if (disableTint) tints = null;
       prepModel(model, renderer, tints);
       scene.add(model);
+      model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; } });
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
