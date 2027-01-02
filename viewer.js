@@ -321,7 +321,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       if (disableTint) tints = null;
       prepModel(model, renderer, tints);
       scene.add(model);
-      model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; } });
+      model.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m) { m.color = new THREE.Color(0xff0000); m.map = null; m.emissive = new THREE.Color(0xff0000); m.emissiveIntensity = 1; } }); } } });
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
