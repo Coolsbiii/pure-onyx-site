@@ -128,6 +128,8 @@ function applyFrame(camera, controls, disc, box, scale, el) {
 }
 
 export function mountViewer(el, { url, animFile = null, clip = null, onReady = null, onTick = null } = {}) {
+  console.log('MOUNT VIEWER CALLED', url);
+  window._mountViewerCalled = true;
   // Spinner overlay: a slow model must never look like a dead page.
   const spin = document.createElement('div');
   spin.className = 'vspin';
