@@ -3,7 +3,7 @@ name: pages
 # Deploy the static site to GitHub Pages on every push to main.
 # Pages URL: https://coolsbiii.github.io/pure-onyx-site/
 # Only the site files are uploaded (index.html, js/css, data/, assets/glb,
-# assets/anim, assets/thumbs). Tools, docs and dump inputs are skipped.
+# assets/anim, assets/thumbs, assets/mat). Tools, docs and dump inputs are skipped.
 
 on:
   push:
@@ -38,12 +38,12 @@ jobs:
           mkdir -p _site/assets
           cp index.html app.js views.js viewer.js modelprep.js style.css .nojekyll _site/
           cp -r data _site/data
-          cp -r assets/glb assets/anim assets/thumbs _site/assets/
+          cp -r assets/glb assets/anim assets/thumbs assets/mat _site/assets/
 
       - name: Check staged site
         run: |
           set -euo pipefail
-          for f in _site/index.html _site/app.js _site/views.js _site/viewer.js _site/modelprep.js _site/style.css _site/data/catalog.json _site/data/onyx_index.json _site/assets/glb/Onyx.glb _site/assets/anim/index.json; do
+          for f in _site/index.html _site/app.js _site/views.js _site/viewer.js _site/modelprep.js _site/style.css _site/data/catalog.json _site/data/onyx_index.json _site/assets/glb/Onyx.glb _site/assets/anim/index.json _site/assets/mat/Onyx.json; do
             test -s "$f" || { echo "::error::missing staged file: $f"; exit 1; }
           done
           # No absolute root paths in the frontend: the site lives under /pure-onyx-site/.
