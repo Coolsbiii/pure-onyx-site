@@ -327,6 +327,12 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       el.dataset.meshWithGeo = String(meshWithGeo);
       el.dataset.totalVerts = String(totalVerts);
       el.dataset.maxVert = String(maxVert);
+      // Check skinned meshes
+      let skinnedCount = 0, skinnedWithSkeleton = 0, boneCount = 0;
+      model.traverse((o) => { if (o.isSkinnedMesh) { skinnedCount++; if (o.skeleton) { skinnedWithSkeleton++; boneCount += o.skeleton.bones.length; } } });
+      el.dataset.skinnedCount = String(skinnedCount);
+      el.dataset.skinnedWithSkeleton = String(skinnedWithSkeleton);
+      el.dataset.boneCount = String(boneCount);
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
