@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=1';
+import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=5';
 
 const baseName = (p) => String(p || '').split('/').pop();
 const sanitizeNode = (s) => String(s).replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
@@ -72,7 +72,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // ACES tone mapping keeps bright textures (white hair, pale skin) from blowing out.
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -94,17 +94,19 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   try {
     envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envMap;
-    scene.environmentIntensity = 0.45;
+    scene.environmentIntensity = 0.22;
   } catch (e) { /* no environment: the lights below still carry the scene */ }
   pmrem.dispose();
-  scene.add(new THREE.HemisphereLight(0xfff4e8, 0x2e2f45, 1.0));
-  const key = new THREE.DirectionalLight(0xfff1e0, 2.4);
+  // Flat, even ink-style light: enough to read every colour without blowing out
+  // pale skin, white hair and white cloth (the game shades with a toon shader).
+  scene.add(new THREE.HemisphereLight(0xfff6ec, 0x3a3b4a, 0.8));
+  const key = new THREE.DirectionalLight(0xfff3e6, 1.15);
   key.position.set(2.6, 4.2, 3.4);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xbcd0ff, 1.0);
+  const fill = new THREE.DirectionalLight(0xd4dcff, 0.35);
   fill.position.set(-3.2, 1.8, 1.5);
   scene.add(fill);
-  const rim = new THREE.DirectionalLight(0xff9fb8, 1.5);
+  const rim = new THREE.DirectionalLight(0xffb3c4, 0.5);
   rim.position.set(-1.6, 3.0, -4.0);
   scene.add(rim);
 
@@ -214,7 +216,16 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
      try {
       delete el.dataset.error;
       const model = gltf.scene;
-      prepModel(model, renderer);
+      // Unity material tints/tiling for this model (assets/mat/<glb>.json), if present.
+      let tints = null;
+      const matUrl = url.replace(/assets\/glb\//, 'assets/mat/').replace(/\.glb$/i, '.json');
+      if (matUrl !== url) {
+        try {
+          const mr = await fetch(matUrl);
+          if (mr.ok) tints = await mr.json();
+        } catch (e) { /* no tint table: plain texture look */ }
+      }
+      prepModel(model, renderer, tints);
       scene.add(model);
       const disc = shadowDisc();
       scene.add(disc);
@@ -306,6 +317,270 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     controls.update();
     renderer.render(scene, camera);
     if (onTick && current) onTick(current.time, current.getClip().duration);
+  });
+
+  return api;
+}
+
+// ---- Multi-actor scene player -------------------------------------------------
+// Loads every cast role's GLB into ONE world: the game's own scene clips carry
+// the root placement, so the cast lines up like the game does. Plays the real
+// scene steps (one AnimationClip per role per step, in sync) and advances
+// through the sequence.
+export function mountScene(el, { actors = [], clipsFile = null, steps = [], onReady = null, onTick = null } = {}) {
+  const spin = document.createElement('div');
+  spin.className = 'vspin';
+  const ring = document.createElement('i');
+  const spinTxt = document.createElement('span');
+  spinTxt.textContent = 'loading scene cast…';
+  spin.appendChild(ring);
+  spin.appendChild(spinTxt);
+  el.appendChild(spin);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  el.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = null;
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 5000);
+  camera.position.set(0, 1.4, 5.6);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.minDistance = 0.6;
+  controls.maxDistance = 60;
+  controls.target.set(0, 0.9, 0);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let envMap = null;
+  try {
+    envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envMap;
+    scene.environmentIntensity = 0.22;
+  } catch (e) { /* lights still carry the scene */ }
+  pmrem.dispose();
+  scene.add(new THREE.HemisphereLight(0xfff6ec, 0x3a3b4a, 0.85));
+  const key = new THREE.DirectionalLight(0xfff3e6, 1.15);
+  key.position.set(2.6, 4.2, 3.4);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xd4dcff, 0.35);
+  fill.position.set(-3.2, 1.8, 1.5);
+  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffb3c4, 0.5);
+  rim.position.set(-1.6, 3.0, -4.0);
+  scene.add(rim);
+
+  const castGroup = new THREE.Group();
+  scene.add(castGroup);
+  const disc = shadowDisc();
+  scene.add(disc);
+  const roles = actors.map(() => ({ model: null, mixer: null, actions: new Map(), current: null }));
+  const clock = new THREE.Clock();
+  let clips = {};
+  let speed = 1;
+  let step = -1;
+  let stepDur = 1;
+  let stepTime = 0;
+  let playing = false;
+  let ready = false;
+
+  function resize() {
+    const w = el.clientWidth || 640;
+    const h = el.clientHeight || 420;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(el);
+  resize();
+
+  const api = {
+    get clips() { return Object.keys(clips); },
+    get step() { return step; },
+    get stepCount() { return steps.length; },
+    get playing() { return playing; },
+    get ready() { return ready; },
+    get duration() { return stepDur; },
+    get time() { return stepTime; },
+    get currentClip() {
+      const st = steps[step];
+      return st ? (st.a || []).filter(Boolean).join(' + ') : '';
+    },
+    playStep(i) {
+      if (i < 0 || i >= steps.length) return false;
+      step = i;
+      stepTime = 0;
+      stepDur = 0;
+      playing = true;
+      const st = steps[i];
+      let any = false;
+      roles.forEach((r, ri) => {
+        const name = st && st.a ? st.a[ri] : null;
+        if (!name) { if (r.current) r.current.paused = true; return; }
+        let act = r.actions.get(name);
+        if (!act && r.model && clips[name]) {
+          const rec = clips[name];
+          const made = makeClip(rec, r.model);
+          if (made) {
+            act = r.mixer.clipAction(made.clip);
+            if (made.loop) { act.setLoop(THREE.LoopRepeat, Infinity); act.clampWhenFinished = false; }
+            else { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; }
+            act.__loop = made.loop;
+            r.actions.set(name, act);
+          }
+        }
+        if (!act) { if (r.current) r.current.paused = true; return; }
+        if (r.current && r.current !== act) r.current.stop();
+        act.reset();
+        act.timeScale = speed;
+        act.paused = false;
+        act.play();
+        r.current = act;
+        const d = act.getClip().duration;
+        stepDur = Math.max(stepDur, act.__loop ? d * 2 : d);
+        any = true;
+      });
+      if (!any) { playing = false; if (stepDur <= 0) stepDur = 0.5; }
+      return any;
+    },
+    next() { return api.playStep(Math.min(step + 1, steps.length - 1)); },
+    prev() { return api.playStep(Math.max(step - 1, 0)); },
+    toggle() {
+      playing = !playing;
+      roles.forEach((r) => { if (r.current) r.current.paused = !playing; });
+      return playing;
+    },
+    setSpeed(x) {
+      speed = x || 1;
+      roles.forEach((r) => { if (r.current) r.current.timeScale = speed; });
+    },
+    seek(t) {
+      stepTime = Math.max(0, Math.min(t, stepDur));
+      roles.forEach((r) => {
+        if (!r.current) return;
+        r.current.time = Math.max(0, Math.min(t, r.current.getClip().duration));
+      });
+    },
+    dispose() {
+      ro.disconnect();
+      renderer.setAnimationLoop(null);
+      controls.dispose();
+      if (envMap) envMap.dispose();
+      draco.dispose();
+      roles.forEach((r) => { if (r.mixer) r.mixer.stopAllAction(); });
+      renderer.dispose();
+      renderer.forceContextLoss();
+      if (spin.parentNode) spin.remove();
+      el.innerHTML = '';
+    },
+  };
+
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
+  const loader = new GLTFLoader();
+  loader.setDRACOLoader(draco);
+
+  (async () => {
+    try {
+      if (clipsFile) {
+        const res = await fetch(clipsFile, { cache: 'no-store' });
+        if (res.ok) clips = (await res.json()).clips || {};
+      }
+      for (let i = 0; i < actors.length; i++) {
+        const a = actors[i];
+        if (!a || !a.glb) continue;
+        spinTxt.textContent = 'loading ' + baseName(a.glb) + '…';
+        let gltf;
+        try { gltf = await loader.loadAsync(a.glb); } catch (e) { el.dataset.error = baseName(a.glb) + ': ' + (e.message || e); continue; }
+        const model = gltf.scene;
+        let tints = null;
+        const matUrl = String(a.glb).replace(/assets\/glb\//, 'assets/mat/').replace(/\.glb$/i, '.json');
+        if (matUrl !== a.glb) {
+          try { const mr = await fetch(matUrl); if (mr.ok) tints = await mr.json(); } catch (e) { /* plain */ }
+        }
+        prepModel(model, renderer, tints);
+        fitBounds(model); // drop detached props, keep the model's own world transform
+        castGroup.add(model);
+        const r = roles[i];
+        r.model = model;
+        r.mixer = new THREE.AnimationMixer(model);
+        // register the clips this role can use right away
+        for (const [name, rec] of Object.entries(clips)) {
+          // a clip belongs to this role if its tracks bind to this model
+          const probe = makeClip(rec, model);
+          if (!probe) continue;
+          const act = r.mixer.clipAction(probe.clip);
+          if (probe.loop) { act.setLoop(THREE.LoopRepeat, Infinity); act.clampWhenFinished = false; }
+          else { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; }
+          act.__loop = probe.loop;
+          r.actions.set(name, act);
+        }
+      }
+      roles.forEach((r) => { if (r.mixer) r.mixer.update(0); });
+      // union bounds of the whole cast (relative placement stays as in game)
+      castGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3();
+      roles.forEach((r) => { if (r.model) box.union(new THREE.Box3().setFromObject(r.model)); });
+      if (box.isEmpty()) box.set(new THREE.Vector3(-0.6, 0, -0.6), new THREE.Vector3(0.6, 1.8, 0.6));
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const s = 2.0 / Math.max(size.x, size.y, size.z, 1e-4);
+      castGroup.scale.setScalar(s);
+      castGroup.position.copy(center.clone().multiplyScalar(-s));
+      castGroup.position.y += (size.y * s) / 2;
+      const top = size.y * s;
+      const wide = Math.max(size.x, size.z) * s;
+      disc.scale.setScalar(Math.max(0.8, wide / 1.6));
+      controls.target.set(0, top / 2, 0);
+      const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
+      const tv = Math.tan(THREE.MathUtils.degToRad(19));
+      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * 1.3 + 0.4;
+      controls.minDistance = Math.max(0.35, dist * 0.25);
+      controls.maxDistance = Math.max(40, dist * 3);
+      camera.position.set(dist * 0.2, top / 2 + dist * 0.2, dist * 0.95);
+      camera.lookAt(controls.target);
+      controls.update();
+
+      ready = true;
+      if (spin.parentNode) spin.remove();
+      el.dataset.ready = '1';
+      if (steps.length) api.playStep(0);
+      if (onReady) onReady(api);
+    } catch (e) {
+      const msg = String((e && e.message) || e || 'scene failed');
+      el.dataset.error = msg;
+      if (spin.parentNode) spin.remove();
+      const p = document.createElement('p');
+      p.className = 'err';
+      p.textContent = 'scene failed to load: ' + msg;
+      el.appendChild(p);
+      if (onReady) onReady(api);
+    }
+  })();
+
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.1);
+    if (ready) {
+      if (playing) {
+        stepTime += dt * speed;
+        if (stepTime >= stepDur) {
+          if (step < steps.length - 1) api.playStep(step + 1);
+          else {
+            playing = false;
+            roles.forEach((r) => { if (r.current) r.current.paused = true; });
+          }
+        }
+      }
+      roles.forEach((r) => { if (r.mixer) r.mixer.update(playing ? dt * speed : 0); });
+      if (onTick) onTick(stepTime, stepDur);
+    }
+    controls.update();
+    renderer.render(scene, camera);
   });
 
   return api;
