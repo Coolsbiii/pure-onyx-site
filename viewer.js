@@ -335,6 +335,9 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       el.dataset.materials = [...matNames].join(',');
       const disc = shadowDisc();
       scene.add(disc);
+      const testCube = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), new THREE.MeshBasicMaterial({color: 0x00ff00}));
+      testCube.position.set(0, 0.9, 0);
+      scene.add(testCube);
       // Clips baked into the GLB itself (none so far) plus the sidecar JSON.
       mixer = new THREE.AnimationMixer(model);
       actions = new Map();
