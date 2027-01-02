@@ -316,6 +316,9 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
         }
       });
       scene.add(model);
+      console.log('MODEL ADDED: position=', model.position.x, model.position.y, model.position.z, 'scale=', model.scale.x, 'children=', model.children.length);
+      const _box = new THREE.Box3().setFromObject(model);
+      console.log('MODEL BBOX: min=', _box.min.x, _box.min.y, _box.min.z, 'max=', _box.max.x, _box.max.y, _box.max.z);
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
