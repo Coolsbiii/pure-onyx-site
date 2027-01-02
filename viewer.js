@@ -173,6 +173,9 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   // Flat, even ink-style light: enough to read every colour without blowing out
   // pale skin, white hair and white cloth (the game shades with a toon shader).
   scene.add(new THREE.HemisphereLight(0xfff6ec, 0x3a3b4a, 0.8));
+  const _testCube = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshStandardMaterial({color: 0x00ff00}));
+  _testCube.position.set(0, 0.5, 0);
+  scene.add(_testCube);
   const key = new THREE.DirectionalLight(0xfff3e6, 1.15);
   key.position.set(2.6, 4.2, 3.4);
   scene.add(key);
