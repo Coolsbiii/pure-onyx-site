@@ -141,6 +141,8 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   const hideSpin = () => { if (spin.parentNode) spin.remove(); };
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const __testCube = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshBasicMaterial({color: 0x00ff00}));
+  __testCube.position.set(0, 0.9, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // ACES tone mapping keeps bright textures (white hair, pale skin) from blowing out.
@@ -149,6 +151,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+  scene.add(__testCube);
   scene.background = null; // the page gradient shows through (alpha canvas)
   const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 5000);
   camera.position.set(0, 1.4, 3.6);
@@ -334,7 +337,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       el.dataset.visibleMeshes = String(visibleMeshes);
       el.dataset.materials = [...matNames].join(',');
       const disc = shadowDisc();
-      scene.add(disc);
+      // scene.add(disc);
       const testCube = new THREE.Mesh(new THREE.BoxGeometry(0.5,0.5,0.5), new THREE.MeshBasicMaterial({color: 0x00ff00}));
       testCube.position.set(0, 0.9, 0);
       scene.add(testCube);
