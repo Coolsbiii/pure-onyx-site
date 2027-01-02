@@ -128,8 +128,6 @@ function applyFrame(camera, controls, disc, box, scale, el) {
 }
 
 export function mountViewer(el, { url, animFile = null, clip = null, onReady = null, onTick = null } = {}) {
-  console.log('MOUNT VIEWER CALLED', url);
-  window._mountViewerCalled = true;
   // Spinner overlay: a slow model must never look like a dead page.
   const spin = document.createElement('div');
   spin.className = 'vspin';
@@ -175,9 +173,6 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   // Flat, even ink-style light: enough to read every colour without blowing out
   // pale skin, white hair and white cloth (the game shades with a toon shader).
   scene.add(new THREE.HemisphereLight(0xfff6ec, 0x3a3b4a, 0.8));
-  const _testCube = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshStandardMaterial({color: 0x00ff00}));
-  _testCube.position.set(5.79, 0.61, -1.91);
-  scene.add(_testCube);
   const key = new THREE.DirectionalLight(0xfff3e6, 1.15);
   key.position.set(2.6, 4.2, 3.4);
   scene.add(key);
@@ -405,13 +400,13 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     }
   );
 
-  console.log('SETUP RENDER LOOP'); window._loopSetup = true; window._scene = scene; window._camera = camera; window._renderer = renderer; window._controls = controls;
+
   renderer.setAnimationLoop(() => {
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
     controls.update();
     camera.lookAt(controls.target);
-    window._renderCount = (window._renderCount || 0) + 1; window._enteredTry = true; try { renderer.render(window._scene, window._camera); const _gl = renderer.getContext(); const _px = new Uint8Array(4); _gl.readPixels(267, 230, 1, 1, _gl.RGBA, _gl.UNSIGNED_BYTE, _px); window._lastPixel = [_px[0], _px[1], _px[2], _px[3]]; window._camPos = [window._camera.position.x, window._camera.position.y, window._camera.position.z]; } catch (e) { window._renderError = String(e); }
+    renderer.render(scene, camera);
     if (onTick && current) onTick(current.time, current.getClip().duration);
   });
 
