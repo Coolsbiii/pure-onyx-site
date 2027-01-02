@@ -1,0 +1,85 @@
+name: pages
+
+# Deploy the static site to GitHub Pages on every push to main.
+# Pages URL: https://coolsbiii.github.io/pure-onyx-site/
+# Only the site files are uploaded (index.html, js/css, data/, assets/glb,
+# assets/anim, assets/thumbs, assets/mat). Tools, docs and dump inputs are skipped.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Stage site files
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site/assets
+          cp index.html app.js views.js viewer.js modelprep.js style.css debug.html .nojekyll _site/
+          cp -r data _site/data
+          cp -r assets/glb assets/anim assets/thumbs assets/mat _site/assets/
+
+      - name: Check staged site
+        run: |
+          set -euo pipefail
+          for f in _site/index.html _site/app.js _site/views.js _site/viewer.js _site/modelprep.js _site/style.css _site/data/catalog.json _site/data/onyx_index.json _site/assets/glb/Onyx.glb _site/assets/anim/index.json _site/assets/mat/Onyx.json; do
+            test -s "$f" || { echo "::error::missing staged file: $f"; exit 1; }
+          done
+          # No absolute root paths in the frontend: the site lives under /pure-onyx-site/.
+          if grep -nE "['\"\`]/(assets|data|thumbs|style\.css|app\.js|views\.js|viewer\.js|modelprep\.js)" _site/*.js _site/*.css _site/index.html; then
+            echo "::error::absolute path found in frontend (breaks /pure-onyx-site/ base path)"; exit 1
+          fi
+          # Every glb / anim / thumb path in the catalog must exist in the upload.
+          python3 - <<'EOF'
+          import json, os, sys
+          c = json.load(open('_site/data/catalog.json'))
+          paths = set()
+          for ch in c.get('characters', []):
+              for k in ('glb', 'thumb'):
+                  if ch.get(k): paths.add(ch[k])
+          for s in c.get('scenes', []):
+              for k in ('thumb', 'preview'):
+                  if s.get(k): paths.add(s[k])
+          idx = json.load(open('_site/assets/anim/index.json'))
+          for e in idx.get('glbs', {}).values():
+              paths.add(e['file'])
+          missing = sorted(p for p in paths if not os.path.isfile(os.path.join('_site', p)))
+          print(f'catalog refs: {len(paths)} files, missing: {len(missing)}')
+          if missing:
+              print('::error::missing files referenced by catalog: ' + ', '.join(missing[:20]))
+              sys.exit(1)
+          EOF
+          bytes=$(du -sb _site | cut -f1)
+          echo "staged size: $(du -sh _site | cut -f1) (${bytes} bytes)"
+          test "$bytes" -lt 1000000000 || { echo "::error::site exceeds the 1 GB Pages limit"; exit 1; }
+          du -sh _site/assets/* _site/data
+
+      - name: Upload static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
