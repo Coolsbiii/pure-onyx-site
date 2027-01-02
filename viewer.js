@@ -308,6 +308,13 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       const disableTint = /[?&]notint=1/.test(location.search + location.hash);
       if (disableTint) tints = null;
       prepModel(model, renderer, tints);
+      // DEBUG: override all materials to bright red
+      model.traverse((o) => {
+        if (o.isMesh && o.material) {
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          ms.forEach((m) => { if (m) { m.color.setHex(0xff0000); m.map = null; m.emissive.setHex(0xff0000); m.emissiveIntensity = 1; m.transparent = false; m.opacity = 1; m.side = THREE.DoubleSide; } });
+        }
+      });
       scene.add(model);
       // Count meshes after prep.
       let meshCountAfter = 0;
