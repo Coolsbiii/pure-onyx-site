@@ -165,8 +165,16 @@ export function fitBounds(model) {
   const list = [];
   model.traverse((o) => {
     if (!o.isMesh || !o.geometry) return;
+    // Skinned meshes: compute bounding box accounting for skinning.
+    if (o.isSkinnedMesh) { try { o.computeBoundingBox(); } catch (e) {} }
     let b;
-    try { b = new THREE.Box3().setFromObject(o); } catch (e) { return; }
+    try {
+      if (o.isSkinnedMesh && o.geometry.boundingBox) {
+        b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+      } else {
+        b = new THREE.Box3().setFromObject(o);
+      }
+    } catch (e) { return; }
     if (!b || b.isEmpty() || !isFinite(b.min.x) || !isFinite(b.max.x)) return;
     const sz = b.getSize(new THREE.Vector3());
     const diag = sz.length();
