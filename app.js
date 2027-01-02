@@ -143,7 +143,7 @@ async function mountPlayer(url, animFile, clip) {
   if (!holder || !url) return;
   let mod;
   try {
-    mod = await import('./viewer.js?v=195');
+    mod = await import('./viewer.js?v=196');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -245,13 +245,15 @@ async function mountSceneRoute(s, sc) {
   const holder = document.getElementById('viewer');
   if (!holder) return;
   const chars = byId(cat.characters);
+  // drop steps that name no playable clip for any role (end/blank markers)
+  const steps = list(sc.steps).filter((st) => list(st && st.a).some(Boolean));
   const actors = list(sc.roles).map((cid) => {
     const c = chars.get(idOf(cid));
     return { glb: c && c.glb ? c.glb : null, name: (c && (c.name || idOf(c))) || idOf(cid) };
   });
   let mod;
   try {
-    mod = await import('./viewer.js?v=195');
+    mod = await import('./viewer.js?v=196');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -264,7 +266,7 @@ async function mountSceneRoute(s, sc) {
   viewer = mod.mountScene(holder, {
     actors,
     clipsFile: 'assets/anim/scenes/' + encodeURIComponent(idOf(s)) + '.json',
-    steps: list(sc.steps),
+    steps,
     onReady: (a) => {
       api = a;
       const pp = document.getElementById('pp');
