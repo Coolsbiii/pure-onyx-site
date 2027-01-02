@@ -20,7 +20,7 @@ const HIDE_NODE = [
   /_dmg(?:_lvl_\d+)?$/i,        // damage states (default look is undamaged)
   /liquid_/i,                   // fluid overlays (scene-only)
   /censor_?mesh/i,              // censor helper geometry (boxes)
-  /T[246](?:_|$)/i,             // outfit tiers T2 / T4 / T6
+  // /T[246](?:_|$)/i,         // DISABLED: T4/T6 are part of canonical mesh names, not variants
   /_H_Up$/i, /_H_Thigh$/i,      // H-scene clothing variants
   /HShorts/i, /HBunny_/i,       // bunny / H outfit variants
   /Flip$/i,                     // flipped hair / hat twins (HairFlip, Hair_Flip, Hat_Flip)
