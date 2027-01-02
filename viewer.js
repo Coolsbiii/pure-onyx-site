@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=1';
 
 const baseName = (p) => String(p || '').split('/').pop();
-// Same rule as THREE.PropertyBinding.sanitizeNodeName (GLTFLoader applies it to node names).
 const sanitizeNode = (s) => String(s).replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
 
 function decodeInt16(b64) {
@@ -53,35 +54,6 @@ function makeClip(rec, model) {
   return { clip, bound, loop: !!rec.loop, dur };
 }
 
-// Robust framing bounds: skinned meshes report real posed boxes only after
-// updateMatrixWorld, and some exports carry a stray prop / far helper that
-// blows up the box (character ends up tiny at the edge).  Take per-mesh boxes
-// and keep the cluster around the median mesh (size + distance filter).
-function fitBounds(model) {
-  model.updateMatrixWorld(true);
-  const list = [];
-  model.traverse((o) => {
-    if (!o.isMesh || !o.geometry) return;
-    let b;
-    try { b = new THREE.Box3().setFromObject(o); } catch (e) { return; }
-    if (!b || b.isEmpty() || !isFinite(b.min.x) || !isFinite(b.max.x)) return;
-    const sz = b.getSize(new THREE.Vector3());
-    const diag = sz.length();
-    const vol = sz.x * sz.y * sz.z;
-    if (!(diag > 1e-6) || !(vol > 1e-10)) return; // skip zero-size / flat line helpers
-    list.push({ b, c: b.getCenter(new THREE.Vector3()), diag, vol });
-  });
-  if (!list.length) return new THREE.Box3(new THREE.Vector3(-0.6, 0, -0.6), new THREE.Vector3(0.6, 1.8, 0.6));
-  // Anchor on the chunkiest mesh (by volume, so a thin thread or long prop never wins),
-  // then include the meshes near it.  Ignores stray far-away helpers and tiny debris.
-  let anchor = list[0];
-  for (const x of list) if (x.vol > anchor.vol) anchor = x;
-  const keep = list.filter((x) => x.diag <= anchor.diag * 2.5 && x.c.distanceTo(anchor.c) <= anchor.diag * 1.8);
-  const box = new THREE.Box3();
-  for (const x of (keep.length ? keep : [anchor])) box.union(x.b);
-  return box;
-}
-
 export function mountViewer(el, { url, animFile = null, clip = null, onReady = null, onTick = null } = {}) {
   // Spinner overlay: a slow model must never look like a dead page.
   const spin = document.createElement('div');
@@ -95,14 +67,17 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   const setSpin = (t) => { spinTxt.textContent = t; };
   const hideSpin = () => { if (spin.parentNode) spin.remove(); };
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // ACES tone mapping keeps bright textures (white hair, pale skin) from blowing out.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0b0e);
-  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 5000);
+  scene.background = null; // the page gradient shows through (alpha canvas)
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 5000);
   camera.position.set(0, 1.4, 3.6);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -110,16 +85,28 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   controls.minDistance = 0.6;
   controls.maxDistance = 30;
   controls.target.set(0, 0.9, 0);
+  controls.autoRotateSpeed = 1.6;
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x36364a, 2.3));
-  const key = new THREE.DirectionalLight(0xffffff, 2.3);
-  key.position.set(2.5, 4, 3);
+  // Studio light: soft sky fill, a warm key and a cool rim; plus a dim room
+  // environment so metal / glossy parts read as material instead of flat paint.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let envMap = null;
+  try {
+    envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envMap;
+    scene.environmentIntensity = 0.45;
+  } catch (e) { /* no environment: the lights below still carry the scene */ }
+  pmrem.dispose();
+  scene.add(new THREE.HemisphereLight(0xfff4e8, 0x2e2f45, 1.0));
+  const key = new THREE.DirectionalLight(0xfff1e0, 2.4);
+  key.position.set(2.6, 4.2, 3.4);
   scene.add(key);
-  const fill = new THREE.DirectionalLight(0xcfd6ff, 1.1);
-  fill.position.set(-3, 2, -2.5);
+  const fill = new THREE.DirectionalLight(0xbcd0ff, 1.0);
+  fill.position.set(-3.2, 1.8, 1.5);
   scene.add(fill);
-  const grid = new THREE.GridHelper(10, 20, 0x2a2a33, 0x1c1c22);
-  scene.add(grid);
+  const rim = new THREE.DirectionalLight(0xff9fb8, 1.5);
+  rim.position.set(-1.6, 3.0, -4.0);
+  scene.add(rim);
 
   const clock = new THREE.Clock();
   let mixer = null;
@@ -183,6 +170,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       ro.disconnect();
       renderer.setAnimationLoop(null);
       controls.dispose();
+      if (envMap) envMap.dispose();
       draco.dispose();
       if (mixer) mixer.stopAllAction();
       renderer.dispose();
@@ -226,7 +214,10 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
      try {
       delete el.dataset.error;
       const model = gltf.scene;
+      prepModel(model, renderer);
       scene.add(model);
+      const disc = shadowDisc();
+      scene.add(disc);
       // Clips baked into the GLB itself (none so far) plus the sidecar JSON.
       mixer = new THREE.AnimationMixer(model);
       actions = new Map();
@@ -262,15 +253,20 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       model.position.sub(center.clone().multiplyScalar(s));
       model.position.y += (size.y * s) / 2;
       const top = size.y * s;
+      const wide = (Math.max(size.x, size.z) * s) * 0.95;
+      disc.scale.setScalar(Math.max(0.55, wide / 2.2));
       controls.target.set(0, top / 2, 0);
       const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
-      const tv = Math.tan(THREE.MathUtils.degToRad(20));
+      const tv = Math.tan(THREE.MathUtils.degToRad(19));
       const halfH = top / 2;
-      const halfW = (Math.max(size.x, size.z) * s) / 2;
-      const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.42 + 0.25;
+      const halfW = wide / 2;
+      const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.28 + 0.2;
+      controls.minDistance = Math.max(0.35, dist * 0.28);
       controls.maxDistance = Math.max(30, dist * 3);
-      camera.position.set(0, top / 2 + dist * 0.2, dist);
+      // 3/4 view from slightly above reads better than dead-on and shows depth.
+      camera.position.set(dist * 0.26, top / 2 + dist * 0.24, dist * 0.96);
       camera.lookAt(controls.target);
+      controls.update();
 
       ready = true;
       hideSpin();
