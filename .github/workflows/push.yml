@@ -33,7 +33,7 @@ jobs:
           if [ "${P%/}" != "$P" ]; then
             mkdir -p "$P"
             printf '%s' "$B64" | base64 -d | tar -xzf - -C "$P"
-            find "$P" -type f | head -50
+            find "$P" -type f | wc -l
             git add "$P"
           else
             mkdir -p "$(dirname "$P")"
