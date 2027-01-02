@@ -307,6 +307,11 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       // Track which T-matches are not simple T2/T4/T6
       const tMatches = [...new Set(hiddenNames.filter((n) => /T[246](?:_|$)/.test(n)))];
       el.dataset.tMatches = tMatches.slice(0, 20).join(' | ');
+      // Track non-hidden mesh names (the ones that will be visible)
+      const allMeshes = [];
+      model.traverse((o) => { if (o.isMesh && o.name) allMeshes.push(o.name); });
+      const nonHidden = allMeshes.filter((n) => !/T[246](?:_|$)/i.test(n) && !/_dmg(?:_lvl_\d+)?$/i.test(n) && !/liquid_/i.test(n) && !/censor_?mesh/i.test(n) && !/_H_Up$/i.test(n) && !/_H_Thigh$/i.test(n) && !/HShorts/i.test(n) && !/HBunny_/i.test(n) && !/Flip$/i.test(n) && !/_Flat_?Feet$/i.test(n) && !/_FlatFoot$/i.test(n) && !/(?:FutaPanel|NormalPanel)$/i.test(n) && !/Gun_2_/i.test(n) && !/Jacket_Open/i.test(n) && !/SuitTorn/i.test(n) && !/Debug/i.test(n) && !/Visualizer$/i.test(n) && !/^Glow$/i.test(n) && !/^_Glow$/i.test(n));
+      el.dataset.nonHiddenSample = [...new Set(nonHidden)].slice(0, 15).join(' | ');
       el.dataset.hideReasons = JSON.stringify(hideReasons);
       el.dataset.hiddenSample = hiddenNames.slice(0, 10).join(' | ');
       console.log('HIDDEN:', hiddenNames.length, hiddenNames.slice(0, 10));
