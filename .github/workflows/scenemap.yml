@@ -93,7 +93,7 @@ jobs:
           done < <(find "proj/${{ inputs.git_path }}/pure-onyx_Data/StreamingAssets/aa" -name '*.bundle' | sort)
           echo "done: bundles=$n lists=$(ls lists/list-*.xml 2>/dev/null | wc -l)"
           python3 - <<'EOF'
-          import glob, json, xml.etree.ElementTree as ET
+          import glob, json, re, xml.etree.ElementTree as ET
           out = {}
           for f in sorted(glob.glob('lists/list-*.xml')):
               try:
@@ -118,6 +118,8 @@ jobs:
           ls -l anim-paths.json
 
       - name: GameDB scene definitions + packed clips
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           trap 'rc=$?; echo "::error::scenemap-4 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
@@ -139,6 +141,14 @@ jobs:
           ls -l data/scenes.json
           { echo '```'; head -c 4000 scenemap.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Build scene animation sidecars
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::scenemap-5b failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
+          python3 tools/scene_anim.py --scenes data/scenes.json --packs packs --glb assets/glb --catalog data/catalog.json --out assets/anim/scenes
+          du -sh assets/anim/scenes
+          ls assets/anim/scenes | head -10
+
       - name: Upload asset path map to release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -153,9 +163,9 @@ jobs:
           trap 'rc=$?; echo "::error::scenemap-6 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
           git config user.name "onyx-site-bot"
           git config user.email "onyx-site-bot@users.noreply.github.com"
-          git add data/scenes.json
+          git add data/scenes.json assets/anim/scenes
           git status --short | head -20
           if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
-          git commit -m "Scene scripts v${{ inputs.version }}: real scene steps and cast clips in data/scenes.json"
+          git commit -m "Scene scripts v${{ inputs.version }}: real scene steps + per-scene clip sidecars (data/scenes.json, assets/anim/scenes)"
           for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
           echo "::notice::pushed scene map $(git rev-parse --short HEAD)"
