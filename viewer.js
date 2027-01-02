@@ -529,7 +529,15 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
       if (box.isEmpty()) box.set(new THREE.Vector3(-0.6, 0, -0.6), new THREE.Vector3(0.6, 1.8, 0.6));
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      const s = 2.0 / Math.max(size.x, size.y, size.z, 1e-4);
+      // Scale the cast by body height (models come in different native units), so
+      // every role keeps its game-authored relative placement at life size.
+      let bodyH = 0;
+      roles.forEach((r) => {
+        if (!r.model) return;
+        const rb = new THREE.Box3().setFromObject(r.model).getSize(new THREE.Vector3());
+        bodyH = Math.max(bodyH, rb.y, Math.min(rb.x, rb.z));
+      });
+      const s = 2.0 / Math.max(bodyH, size.y, 1e-4);
       castGroup.scale.setScalar(s);
       castGroup.position.copy(center.clone().multiplyScalar(-s));
       castGroup.position.y += (size.y * s) / 2;
@@ -539,10 +547,10 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
       controls.target.set(0, top / 2, 0);
       const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
       const tv = Math.tan(THREE.MathUtils.degToRad(19));
-      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * 1.3 + 0.4;
-      controls.minDistance = Math.max(0.35, dist * 0.25);
-      controls.maxDistance = Math.max(40, dist * 3);
-      camera.position.set(dist * 0.2, top / 2 + dist * 0.2, dist * 0.95);
+      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * 1.25 + 0.4;
+      controls.minDistance = Math.max(0.35, dist * 0.2);
+      controls.maxDistance = Math.max(40, dist * 4);
+      camera.position.set(dist * 0.18, top / 2 + dist * 0.18, dist * 0.95);
       camera.lookAt(controls.target);
       controls.update();
 
