@@ -404,9 +404,9 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   renderer.setAnimationLoop(() => {
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
-    try { controls.update(); } catch (e) { console.error('CONTROLS ERROR:', e); }
-    try { camera.lookAt(controls.target); } catch (e) { console.error('LOOKAT ERROR:', e); }
-    try { renderer.render(scene, camera); } catch (e) { console.error('RENDER ERROR:', e); }
+    controls.update();
+    camera.lookAt(controls.target);
+    renderer.render(scene, camera);
     if (onTick && current) onTick(current.time, current.getClip().duration);
   });
 
