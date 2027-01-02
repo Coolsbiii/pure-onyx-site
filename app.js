@@ -1,5 +1,5 @@
 // PURE ONYX 1:1 — static SPA over data/catalog.json
-import { makeViews } from './views.js?v=190';
+import { makeViews } from './views.js?v=191';
 
 const appEl = document.getElementById('app');
 const footEl = document.getElementById('foot');
