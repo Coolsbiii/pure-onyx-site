@@ -148,7 +148,7 @@ export function makeViews(H) {
       const cover = coverOf(s, cat);
       const sc = sceneScripts && sceneScripts.scenes ? sceneScripts.scenes[id] : null;
       const roles = list(sc && sc.roles);
-      const steps = list(sc && sc.steps);
+      const steps = list(sc && sc.steps).filter((st) => list(st && st.a).some(Boolean));
       const roleItems = roles.map((x) => chars.get(idOf(x)) || { id: idOf(x), name: idOf(x) });
       const hasRoleModel = roleItems.some((c) => c && c.glb);
       const playable = playableCast(cat, s);
