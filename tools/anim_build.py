@@ -163,7 +163,7 @@ def main():
     ap.add_argument('--catalog', default='data/catalog.json')
     ap.add_argument('--out', default='assets/anim')
     ap.add_argument('--index', default='assets/anim/index.json')
-    ap.add_argument('--max-kb', type=int, default=3000, help='per-model sidecar budget')
+    ap.add_argument('--max-kb', type=int, default=4000, help='per-model sidecar budget')
     ap.add_argument('--keep-all', action='store_true', help='skip selection caps (debug)')
     args = ap.parse_args()
 
@@ -205,41 +205,43 @@ def main():
             dropped += 1
             continue
         rig = rec.get('rig') or ''
-        best = None
-        for stem, info in glbs.items():
+        # A clip rig often backs more than one model (WormSmall/WormLarge,
+        # SpiderThin/SpiderThinElite, Vioreaper/Vioreaper_Elite, SplicerRunt/
+        # SplicerLooter share one skeleton).  Give the clip to EVERY model whose
+        # skeleton matches, not only the alphabetically first one.
+        targets = []
+        for stem, info in sorted(glbs.items()):
             matched = len(names & info['raw'])
             pref = 1 if rig and rig in info['prefixes'] else 0
             # also count sanitized matches for names that differ only by sanitization
             if matched < len(names) and info['san']:
                 matched_s = sum(1 for n in names if sanitize(n) in info['san'])
                 matched = max(matched, matched_s)
-            score = (pref, matched)
-            if best is None or score > best[0]:
-                best = (score, stem)
-        if not best:
+            if pref or matched >= max(4, int(0.25 * len(names))):
+                targets.append((stem, info, matched))
+        if not targets:
             dropped += 1
             continue
-        (pref, matched), stem = best
-        info = glbs[stem]
-        if not pref and matched < max(4, int(0.25 * len(names))):
+        assigned = 0
+        for stem, info, matched in targets:
+            # prune tracks to bones on this model
+            new = {'name': rec['name'], 'dur': rec['dur'], 'n': rec['n'], 'fps': rec['fps'],
+                   'rig': rig, 'rot': [], 'pos': [], 'scale': []}
+            kept = 0
+            for key in ('rot', 'pos', 'scale'):
+                for node, b64 in rec.get(key) or []:
+                    if node in info['raw'] or sanitize(node) in info['san']:
+                        new[key].append([node, unity_to_gltf(key, b64)])
+                        kept += 1
+            if kept == 0:
+                continue
+            prio, kind, loop = classify(rec['name'])
+            new['loop'] = loop
+            new['kind'] = kind
+            buckets.setdefault(stem, []).append((prio, kind, rec['name'], new))
+            assigned += 1
+        if not assigned:
             dropped += 1
-            continue
-        # prune tracks to bones on this model
-        new = {'name': rec['name'], 'dur': rec['dur'], 'n': rec['n'], 'fps': rec['fps'],
-               'rig': rig, 'rot': [], 'pos': [], 'scale': []}
-        kept = 0
-        for key in ('rot', 'pos', 'scale'):
-            for node, b64 in rec.get(key) or []:
-                if node in info['raw'] or sanitize(node) in info['san']:
-                    new[key].append([node, unity_to_gltf(key, b64)])
-                    kept += 1
-        if kept == 0:
-            dropped += 1
-            continue
-        prio, kind, loop = classify(rec['name'])
-        new['loop'] = loop
-        new['kind'] = kind
-        buckets.setdefault(stem, []).append((prio, kind, rec['name'], new))
     print(f'anim_build: assigned clips to {len(buckets)} glbs, dropped {dropped}')
 
     os.makedirs(args.out, exist_ok=True)
@@ -256,7 +258,8 @@ def main():
                 by_base[base] = (date, prio, kind, name, rec)
         cand = sorted(by_base.values(), key=lambda x: (x[1], x[3]))
         # caps per kind
-        caps = {'idle': 1, 'walk': 1, 'walkback': 1, 'h-loop': 2, 'h-intro': 1, 'h': 1, 'run': 1, 'action': 2, 'idle-var': 0}
+        caps = {'idle': 1, 'walk': 1, 'walkback': 1, 'h-loop': 5, 'h-intro': 2, 'h': 4, 'run': 1,
+                'action': 6, 'idle-var': 1, 'trans': 2}
         used = {}
         chosen = []
         budget = args.max_kb * 1024
