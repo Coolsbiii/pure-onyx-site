@@ -143,7 +143,7 @@ async function mountPlayer(url, animFile, clip) {
   if (!holder || !url) return;
   let mod;
   try {
-    mod = await import('./viewer.js?v=228');
+    mod = await import('./viewer.js?v=229');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -253,7 +253,7 @@ async function mountSceneRoute(s, sc) {
   });
   let mod;
   try {
-    mod = await import('./viewer.js?v=228');
+    mod = await import('./viewer.js?v=229');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
