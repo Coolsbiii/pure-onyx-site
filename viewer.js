@@ -503,7 +503,7 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
     try {
       if (clipsFile) {
         const res = await fetch(clipsFile, { cache: 'no-store' });
-        if (res.ok) clips = (await res.json()).clips || {};
+        if (res.ok) { const j = await res.json(); clips = j.clips || {}; window.__slots = j.slots || {}; }
       }
       const rootTracks = [];
       for (const rec of Object.values(clips)) {
@@ -558,6 +558,19 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
           if (skel) { boneMap.delete(skel.name); skel.name = rn; boneMap.set(rn, skel); }
           break;
         }
+        // Apply real game slot transform from the sidecar (per-actor placement).
+        try {
+          const sl = window.__slots || {};
+          for (const rn of rootTracks) {
+            const rig = rn.slice(0, -6);
+            if (!sl[rn]) continue;
+            const hasRig = [...(model.userData.bones||new Map()).keys()].some(bn=>bn.startsWith(rig) && bn.length > rig.length + 1);
+            if (!hasRig) continue;
+            model.position.set(sl[rn].pos[0], sl[rn].pos[1], sl[rn].pos[2]);
+            model.quaternion.set(sl[rn].rot[0], sl[rn].rot[1], sl[rn].rot[2], sl[rn].rot[3]);
+            break;
+          }
+        } catch (e) { /* keep default placement */ }
         castGroup.add(model);
         const r = roles[i];
         r.model = model;
