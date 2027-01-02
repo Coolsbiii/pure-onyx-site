@@ -321,6 +321,12 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       el.dataset.modelChildren = String(model.children.length);
       const _box = new THREE.Box3().setFromObject(model);
       el.dataset.modelBbox = _box.min.x + ',' + _box.min.y + ',' + _box.min.z + ' to ' + _box.max.x + ',' + _box.max.y + ',' + _box.max.z;
+      // Check mesh geometry sizes
+      let maxVert = 0, meshWithGeo = 0, totalVerts = 0;
+      model.traverse((o) => { if (o.isMesh && o.geometry) { meshWithGeo++; const pos = o.geometry.attributes.position; if (pos) { totalVerts += pos.count; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (Math.abs(x) > maxVert) maxVert = Math.abs(x); if (Math.abs(y) > maxVert) maxVert = Math.abs(y); if (Math.abs(z) > maxVert) maxVert = Math.abs(z); } } } });
+      el.dataset.meshWithGeo = String(meshWithGeo);
+      el.dataset.totalVerts = String(totalVerts);
+      el.dataset.maxVert = String(maxVert);
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
