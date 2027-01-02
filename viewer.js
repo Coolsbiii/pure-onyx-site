@@ -407,7 +407,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
     controls.update();
-    renderer.render(scene, camera);
+    window._renderCount = (window._renderCount || 0) + 1; renderer.render(scene, camera);
     if (onTick && current) onTick(current.time, current.getClip().duration);
   });
 
