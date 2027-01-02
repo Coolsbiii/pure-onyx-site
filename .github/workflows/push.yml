@@ -1,7 +1,7 @@
 name: push
 
-# Tiny helper: commit one file (from gzip+base64 or from a url), or a dir
-# tarball when path ends with /.
+# Tiny helper: commit one file (from gzip+base64, a url, or a unified diff patch),
+# or a dir tarball when path ends with /.
 on:
   workflow_dispatch:
     inputs:
@@ -13,6 +13,9 @@ on:
         default: ''
       url:
         description: fetch the file from this url instead of b64gz
+        default: ''
+      patch:
+        description: unified diff to apply to the repo instead of writing a file
         default: ''
       message:
         description: commit message
@@ -28,12 +31,17 @@ jobs:
       - env:
           B64: ${{ inputs.b64gz }}
           URL: ${{ inputs.url }}
+          PATCH: ${{ inputs.patch }}
           P: ${{ inputs.path }}
         run: |
           set -euo pipefail
           git config user.name "onyx-site-bot"
           git config user.email "onyx-site-bot@users.noreply.github.com"
-          if [ "${P%/}" != "$P" ]; then
+          if [ -n "$PATCH" ]; then
+            printf '%s\n' "$PATCH" > /tmp/p.diff
+            git apply --verbose /tmp/p.diff
+            git add -A
+          elif [ "${P%/}" != "$P" ]; then
             mkdir -p "$P"
             printf '%s' "$B64" | base64 -d | tar -xzf - -C "$P"
             find "$P" -type f | wc -l
