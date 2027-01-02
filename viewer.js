@@ -361,21 +361,18 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       // Frame the model AFTER the first clip is applied at t=0: some exports only
       // report real skinned bounds once posed (SplicerChain's bind boxes are 100x too small).
       if (mixer) mixer.update(0);
-      // Ground using visible meshes only. Helidrone has far-apart nodes: frame all.
+      // Scale to ~1.8 units tall first, then ground.
       const isHeli = /helicopter|drone|helidrone/i.test(url);
-      let gbox = isHeli ? allVisibleBox(model) : fitBounds(model);
-      if (gbox && !gbox.isEmpty() && isFinite(gbox.min.y)) {
-        model.position.y -= gbox.min.y;
-      }
-      // Scale to ~1.8 units tall.
       let box = isHeli ? allVisibleBox(model) : fitBounds(model);
       const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
       const s = 1.8 / Math.max(size.x, size.y, size.z, 1e-4);
       model.scale.setScalar(s);
-      model.position.sub(center.clone().multiplyScalar(s));
-      model.position.y += (size.y * s) / 2;
-      // Recompute box after scaling for camera framing.
+      // Ground: put feet on y=0 after scaling.
+      box = isHeli ? allVisibleBox(model) : fitBounds(model);
+      if (box && !box.isEmpty() && isFinite(box.min.y)) {
+        model.position.y -= box.min.y;
+      }
+      // Recompute box after scaling+grounding for camera framing.
       box = isHeli ? allVisibleBox(model) : fitBounds(model);
       const dsize = box.getSize(new THREE.Vector3());
       disc.scale.setScalar(Math.max(0.55, (Math.max(dsize.x, dsize.z)) / 2.2));
