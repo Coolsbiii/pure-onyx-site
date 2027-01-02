@@ -571,12 +571,12 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
             break;
           }
         } catch (e) { /* keep default placement */ }
-        // Ground the actor: put feet on y=0 (game units) unless the clip lifts them.
+        // Ground the actor: put feet on y=0 using visible meshes only.
         try {
           model.updateMatrixWorld(true);
-          const bb = new THREE.Box3().setFromObject(model);
-          if (!bb.isEmpty() && isFinite(bb.min.x) && isFinite(bb.min.y) && isFinite(bb.min.z)) {
-            model.position.y -= bb.min.y;
+          const gbb = fitBounds(model);
+          if (gbb && !gbb.isEmpty() && isFinite(gbb.min.y)) {
+            model.position.y -= gbb.min.y;
           }
         } catch (e) { /* keep */ }
         castGroup.add(model);
@@ -595,66 +595,66 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
           r.actions.set(name, act);
         }
       }
-      // Sample all steps to pose the models, then frame the whole cast.
-      const bv = new THREE.Vector3();
-      const pts = [];
-      const sample = () => {
-        castGroup.updateMatrixWorld(true);
-        roles.forEach((r) => {
-          if (!r.model) return;
-          r.model.updateMatrixWorld(true);
-        });
-      };
-      const nSteps = Math.min(steps.length, 14);
-      for (let si = 0; si < nSteps; si++) {
-        api.playStep(si);
-        for (const f of [0, 0.5, 0.995]) {
-          roles.forEach((r) => { if (r.mixer) r.mixer.update(Math.max(0.0001, stepDur * f)); });
-          sample();
-        }
-      }
-      api.playStep(0);
-      roles.forEach((r) => { if (r.mixer) r.mixer.update(0.0001); });
-      // Bounding box of all mounted actors at step 0.
+      // Frame the whole cast from visible meshes only, at step 0 static pose.
+      // Do not sample animation poses for the box.
       castGroup.updateMatrixWorld(true);
       const box = new THREE.Box3();
       let hasBox = false;
       roles.forEach((r) => {
         if (!r.model) return;
         r.model.updateMatrixWorld(true);
-        const mb = new THREE.Box3().setFromObject(r.model);
-        if (mb.isEmpty() || !isFinite(mb.min.x)) return;
+        const mb = fitBounds(r.model);
+        if (!mb || mb.isEmpty() || !isFinite(mb.min.x)) return;
         if (!hasBox) { box.copy(mb); hasBox = true; } else { box.union(mb); }
       });
       if (!hasBox) {
-        box.set(bv.set(-0.5, 0, -0.5).clone(), bv.set(0.5, 1.8, 0.5).clone());
+        box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1.8, 0.5));
       }
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       // One global scale for the whole cast.
       const s = 100;
       castGroup.scale.setScalar(s);
-      const top = Math.max(size.y * s, 0.1);
-      const wide = Math.max(Math.max(size.x, size.z) * s, 0.1);
-      const tx = center.x * s;
-      const ty = center.y * s;
-      const tz = center.z * s;
-      disc.position.set(tx, Math.min(0, (center.y - size.y / 2) * s), tz);
+      // Clamp: if resulting height is under 0.1 or over 100, rescale to ~1.8.
+      const scaledH = size.y * s;
+      let finalScale = s;
+      if (scaledH < 0.1 || scaledH > 100) {
+        finalScale = 1.8 / Math.max(size.y, 1e-4);
+        castGroup.scale.setScalar(finalScale);
+      }
+      const top = size.y * finalScale;
+      const wide = Math.max(size.x, size.z) * finalScale;
+      const tx = center.x * finalScale;
+      const ty = center.y * finalScale;
+      const tz = center.z * finalScale;
+      disc.position.set(tx, Math.min(0, (center.y - size.y / 2) * finalScale), tz);
       disc.scale.setScalar(Math.max(1.0, wide / 1.6));
       controls.target.set(tx, ty, tz);
       const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
       const tv = Math.tan(THREE.MathUtils.degToRad(19));
-      // Fill ~70% of frame.
-      const fillFactor = 1.0 / 0.70;
-      const dist = Math.max((top / 2) / tv, (wide / 2) / (tv * Math.max(0.35, aspect))) * fillFactor * 1.05 + 0.3;
+      // Camera robust: distance from body height and width.
+      const halfH = top / 2;
+      const halfW = wide / 2;
+      const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.2 + 0.3;
       controls.minDistance = Math.max(0.35, dist * 0.2);
       controls.maxDistance = Math.max(60, dist * 4);
-      camera.near = Math.max(0.01, dist / 200);
-      camera.far = Math.max(5000, dist * 20);
+      camera.near = dist / 100;
+      camera.far = dist * 10;
       camera.updateProjectionMatrix();
-      camera.position.set(tx + dist * 0.16, ty + dist * 0.2, tz + dist * 0.95);
+      // Place camera on +Z, look at body centre.
+      camera.position.set(tx, ty, tz + dist);
       camera.lookAt(controls.target);
       controls.update();
+      // Diagnostics: write numbers onto holder element as data attributes.
+      el.dataset.camPos = camera.position.toArray().map((v) => v.toFixed(4)).join(',');
+      el.dataset.camTarget = controls.target.toArray().map((v) => v.toFixed(4)).join(',');
+      el.dataset.dist = dist.toFixed(4);
+      el.dataset.near = camera.near.toFixed(4);
+      el.dataset.far = camera.far.toFixed(4);
+      el.dataset.bboxMin = box.min.toArray().map((v) => v.toFixed(6)).join(',');
+      el.dataset.bboxMax = box.max.toArray().map((v) => v.toFixed(6)).join(',');
+      el.dataset.bboxSize = size.toArray().map((v) => v.toFixed(6)).join(',');
+      el.dataset.castScale = finalScale.toFixed(4);
 
       ready = true;
       if (spin.parentNode) spin.remove();
