@@ -410,7 +410,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
     controls.update();
-    window._renderCount = (window._renderCount || 0) + 1; if (window._renderCount <= 3) console.log('RENDER', window._renderCount, 'scene children:', scene.children.length, 'camera pos:', camera.position.x, camera.position.y, camera.position.z); renderer.render(scene, camera);
+    window._renderCount = (window._renderCount || 0) + 1; if (window._renderCount % 60 === 0) { console.log('CAM', window._camera.position.x, window._camera.position.y, window._camera.position.z, 'target', window._camera.userData.targetX); } renderer.render(window._scene, window._camera);
     if (onTick && current) onTick(current.time, current.getClip().duration);
   });
 
