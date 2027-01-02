@@ -117,7 +117,6 @@ function applyFrame(camera, controls, disc, box, scale, el) {
   controls.update();
   // Diagnostics
   el.dataset.camPos = camera.position.toArray().map((v) => v.toFixed(4)).join(',');
-  el.dataset.modelPos = model.position.x.toFixed(4) + ',' + model.position.y.toFixed(4) + ',' + model.position.z.toFixed(4);
   el.dataset.camTarget = controls.target.toArray().map((v) => v.toFixed(4)).join(',');
   el.dataset.dist = dist.toFixed(4);
   el.dataset.near = camera.near.toFixed(4);
