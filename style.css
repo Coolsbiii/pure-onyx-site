@@ -42,10 +42,12 @@ h3 { font-size: 0.95rem; margin: 1.2rem 0 0.5rem; }
 .detail { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
 @media (max-width: 820px) { .detail { grid-template-columns: 1fr; } }
 .stage { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; min-width: 0; }
-.viewer { position: relative; width: 100%; height: clamp(300px, 70vw, 460px); border-radius: 8px; overflow: hidden; background: #0b0b0e; }
+.viewer { position: relative; width: 100%; height: clamp(300px, 70vw, 460px); border-radius: 8px; overflow: hidden; background: radial-gradient(circle at 50% 42%, #20202b 0%, #12121a 55%, #0a0a0d 100%); }
 .viewer canvas { display: block; width: 100% !important; height: 100% !important; }
 .viewer.missing { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); color: var(--dim); font-size: 0.95rem; text-align: center; padding: 1rem; }
-.vspin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7rem; color: var(--dim); font-size: 0.82rem; background: radial-gradient(circle at 50% 45%, #15151c, #0b0b0e); z-index: 2; padding: 1rem; text-align: center; overflow-wrap: anywhere; }
+.vspin { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.7rem; color: var(--dim); font-size: 0.82rem; background: radial-gradient(circle at 50% 45%, #1b1b25, #0b0b0e); z-index: 2; padding: 1rem; text-align: center; overflow-wrap: anywhere; }
+.castpick { margin-top: 0.45rem; }
+.castpick button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 .vspin i { width: 30px; height: 30px; border: 3px solid #2a2a34; border-top-color: var(--acc); border-radius: 50%; animation: vspin 0.8s linear infinite; }
 @keyframes vspin { to { transform: rotate(360deg); } }
 .sceneimg { width: 100%; border-radius: 8px; display: block; aspect-ratio: 4 / 3; object-fit: cover; }
