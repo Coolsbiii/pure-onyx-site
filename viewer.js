@@ -304,8 +304,8 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       const hiddenNames = [];
       const hideReasons = {};
       model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/T[246](?:_|$)/i,/_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; const matched = HIDE_NODE.filter((r) => r.test(o.name)); if (matched.length) { hiddenNames.push(o.name); matched.forEach((r) => { const k = r.source; hideReasons[k] = (hideReasons[k] || 0) + 1; }); } } });
-      console.log('HIDE REASONS:', JSON.stringify(hideReasons));
-      console.log('HIDDEN MESHES:', hiddenNames.filter((n, i, a) => a.indexOf(n) === i).slice(0, 30));
+      el.dataset.hideReasons = JSON.stringify(hideReasons);
+      el.dataset.hiddenSample = hiddenNames.slice(0, 10).join(' | ');
       console.log('HIDDEN:', hiddenNames.length, hiddenNames.slice(0, 10));
       el.dataset.hiddenCount = String(hiddenNames.length);
       // Optional: disable tints for testing (?notint in URL).
