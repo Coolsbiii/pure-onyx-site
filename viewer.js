@@ -302,37 +302,13 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       let meshCountBefore = 0;
       const matNames = new Set();
       const hiddenNames = [];
-      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/T[246](?:_|$)/i,/_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; if (HIDE_NODE.some((r) => r.test(o.name))) hiddenNames.push(o.name); } });
+      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; if (HIDE_NODE.some((r) => r.test(o.name))) hiddenNames.push(o.name); } });
       el.dataset.hiddenNodes = hiddenNames.slice(0, 20).join(',');
       // Optional: disable tints for testing (?notint in URL).
       const disableTint = /[?&]notint=1/.test(location.search + location.hash);
       if (disableTint) tints = null;
       prepModel(model, renderer, tints);
-      // DEBUG: override all materials to bright red
-      model.traverse((o) => {
-        if (o.isMesh && o.material) {
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          ms.forEach((m) => { if (m) { m.color.setHex(0xff0000); m.map = null; m.emissive.setHex(0xff0000); m.emissiveIntensity = 1; m.transparent = false; m.opacity = 1; m.side = THREE.DoubleSide; } });
-        }
-      });
       scene.add(model);
-      el.dataset.modelPos = model.position.x + ',' + model.position.y + ',' + model.position.z;
-      el.dataset.modelScale = String(model.scale.x);
-      el.dataset.modelChildren = String(model.children.length);
-      const _box = new THREE.Box3().setFromObject(model);
-      el.dataset.modelBbox = _box.min.x + ',' + _box.min.y + ',' + _box.min.z + ' to ' + _box.max.x + ',' + _box.max.y + ',' + _box.max.z;
-      // Check mesh geometry sizes
-      let maxVert = 0, meshWithGeo = 0, totalVerts = 0;
-      model.traverse((o) => { if (o.isMesh && o.geometry) { meshWithGeo++; const pos = o.geometry.attributes.position; if (pos) { totalVerts += pos.count; for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (Math.abs(x) > maxVert) maxVert = Math.abs(x); if (Math.abs(y) > maxVert) maxVert = Math.abs(y); if (Math.abs(z) > maxVert) maxVert = Math.abs(z); } } } });
-      el.dataset.meshWithGeo = String(meshWithGeo);
-      el.dataset.totalVerts = String(totalVerts);
-      el.dataset.maxVert = String(maxVert);
-      // Check skinned meshes
-      let skinnedCount = 0, skinnedWithSkeleton = 0, boneCount = 0;
-      model.traverse((o) => { if (o.isSkinnedMesh) { skinnedCount++; if (o.skeleton) { skinnedWithSkeleton++; boneCount += o.skeleton.bones.length; } } });
-      el.dataset.skinnedCount = String(skinnedCount);
-      el.dataset.skinnedWithSkeleton = String(skinnedWithSkeleton);
-      el.dataset.boneCount = String(boneCount);
       // Count meshes after prep.
       let meshCountAfter = 0;
       let visibleMeshes = 0;
@@ -372,6 +348,8 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       // Frame the model AFTER the first clip is applied at t=0: some exports only
       // report real skinned bounds once posed (SplicerChain's bind boxes are 100x too small).
       if (mixer) mixer.update(0);
+      // Compute skinned bounding boxes (three.js Box3.setFromObject doesn't account for skinning).
+      model.traverse((o) => { if (o.isSkinnedMesh) { o.computeBoundingBox(); o.computeBoundingSphere(); } });
       // Scale to ~1.8 units tall first, then ground (no re-center).
       const isHeli = /helicopter|drone|helidrone/i.test(url);
       let box = isHeli ? allVisibleBox(model) : fitBounds(model);
