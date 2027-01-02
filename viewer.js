@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=6';
+import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=7';
 // Compute box from ALL visible meshes (no far-mesh filtering) for models like Helidrone.
 function allVisibleBox(model) {
   model.updateMatrixWorld(true);
@@ -303,7 +303,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       const matNames = new Set();
       const hiddenNames = [];
       const hideReasons = {};
-      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/T[246](?:_|$)/i,/_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; const matched = HIDE_NODE.filter((r) => r.test(o.name)); if (matched.length) { hiddenNames.push(o.name); matched.forEach((r) => { const k = r.source; hideReasons[k] = (hideReasons[k] || 0) + 1; }); } } });
+      model.traverse((o) => { if (o.isMesh) { meshCountBefore++; if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { if (m && m.name) matNames.add(m.name); }); } } if (o.name) { const HIDE_NODE = [/_dmg(?:_lvl_\d+)?$/i,/liquid_/i,/censor_?mesh/i,/* /T[246](?:_|$)/i, *//_H_Up$/i,/_H_Thigh$/i,/HShorts/i,/HBunny_/i,/Flip$/i,/_Flat_?Feet$/i,/_FlatFoot$/i,/(?:FutaPanel|NormalPanel)$/i,/Gun_2_/i,/Jacket_Open/i,/SuitTorn/i,/Debug/i,/Visualizer$/i,/^Glow$/i,/^_Glow$/i]; const matched = HIDE_NODE.filter((r) => r.test(o.name)); if (matched.length) { hiddenNames.push(o.name); matched.forEach((r) => { const k = r.source; hideReasons[k] = (hideReasons[k] || 0) + 1; }); } } });
       // Track which T-matches are not simple T2/T4/T6
       const tMatches = [...new Set(hiddenNames.filter((n) => /T[246](?:_|$)/.test(n)))];
       el.dataset.tMatches = tMatches.slice(0, 20).join(' | ');
