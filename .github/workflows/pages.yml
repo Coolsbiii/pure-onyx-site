@@ -36,18 +36,18 @@ jobs:
           set -euo pipefail
           rm -rf _site
           mkdir -p _site/assets
-          cp index.html app.js views.js viewer.js style.css .nojekyll _site/
+          cp index.html app.js views.js viewer.js modelprep.js style.css .nojekyll _site/
           cp -r data _site/data
           cp -r assets/glb assets/anim assets/thumbs _site/assets/
 
       - name: Check staged site
         run: |
           set -euo pipefail
-          for f in _site/index.html _site/app.js _site/views.js _site/viewer.js _site/style.css _site/data/catalog.json _site/data/onyx_index.json _site/assets/glb/Onyx.glb _site/assets/anim/index.json; do
+          for f in _site/index.html _site/app.js _site/views.js _site/viewer.js _site/modelprep.js _site/style.css _site/data/catalog.json _site/data/onyx_index.json _site/assets/glb/Onyx.glb _site/assets/anim/index.json; do
             test -s "$f" || { echo "::error::missing staged file: $f"; exit 1; }
           done
           # No absolute root paths in the frontend: the site lives under /pure-onyx-site/.
-          if grep -nE "['\"\`]/(assets|data|thumbs|style\.css|app\.js|views\.js|viewer\.js)" _site/*.js _site/*.css _site/index.html; then
+          if grep -nE "['\"\`]/(assets|data|thumbs|style\.css|app\.js|views\.js|viewer\.js|modelprep\.js)" _site/*.js _site/*.css _site/index.html; then
             echo "::error::absolute path found in frontend (breaks /pure-onyx-site/ base path)"; exit 1
           fi
           # Every glb / anim / thumb path in the catalog must exist in the upload.

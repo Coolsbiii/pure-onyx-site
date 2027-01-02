@@ -133,7 +133,7 @@ jobs:
           trap 'rc=$?; echo "::error::clips-4 failed line $LINENO rc=$rc: $BASH_COMMAND"' ERR
           rm -rf assets/anim
           mkdir -p assets/anim
-          python3 tools/anim_build.py --packs packs --glb assets/glb --catalog data/catalog.json --out assets/anim --index assets/anim/index.json --max-kb 3000
+          python3 tools/anim_build.py --packs packs --glb assets/glb --catalog data/catalog.json --out assets/anim --index assets/anim/index.json --max-kb 4000
           ls -la assets/anim | head -50
           du -sh assets/anim
 
