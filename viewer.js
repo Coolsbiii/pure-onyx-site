@@ -530,6 +530,34 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
         }
         prepModel(model, renderer, tints);
         fitBounds(model); // drop detached props, keep the model's own world transform
+        const boneMap = new Map();
+        model.traverse((o) => {
+          if (o.isSkinnedMesh && o.skeleton && o.skeleton.bones) {
+            for (const b of o.skeleton.bones) if (b.name && !boneMap.has(b.name)) boneMap.set(b.name, b);
+          }
+        });
+        model.userData.bones = boneMap;
+        // Root motion: the clips carry an absolute scene transform on <Rig>:Root_M
+        // (this is where the game places every actor).  A few rigs (Vioreaper) have
+        // no Root_M bone in their GLB, so wrap the model in a node with that name
+        // and let the track drive the whole actor.
+        for (const rn of rootTracks) {
+          const rig = rn.slice(0, -6); // strip "Root_M"
+          let hasRig = false;
+          for (const bn of boneMap.keys()) if (bn.startsWith(rig) && bn.length > rig.length + 1) { hasRig = true; break; }
+          if (rig.length < 3 || !hasRig) continue;
+          if (boneMap.get(rn) || model.getObjectByName(rn)) break;
+          // No Root_M bone in this GLB (Vioreaper): its skeleton root plays that
+          // role.  It is the branch node exported at the same rig unit scale (0.914).
+          let skel = null;
+          for (const b of boneMap.values()) {
+            if (skel || !b.name.startsWith(rig) || !b.children || b.children.length < 2) continue;
+            const sc = b.scale;
+            if (Math.abs(sc.x - 0.914) < 0.05 && Math.abs(sc.x - sc.y) < 0.02 && Math.abs(sc.y - sc.z) < 0.02) skel = b;
+          }
+          if (skel) { boneMap.delete(skel.name); skel.name = rn; boneMap.set(rn, skel); }
+          break;
+        }
         castGroup.add(model);
         const r = roles[i];
         r.model = model;
