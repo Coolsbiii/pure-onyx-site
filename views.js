@@ -1,6 +1,6 @@
 // PURE ONYX 1:1 — HTML view builders (pure functions over the catalog).
 export function makeViews(H) {
-  const { esc, idOf, list, byId, baseName, animFor, clipCount, chipLink, empty, crumb, filterInput } = H;
+  const { esc, idOf, list, byId, baseName, animFor, clipCount, chipLink, empty, crumb, filterInput, sceneScripts } = H;
 
   function charCard(ch) {
     const id = idOf(ch);
@@ -146,34 +146,55 @@ export function makeViews(H) {
       const castItems = list(s.characters).map((x) => chars.get(idOf(x)) || { id: idOf(x), name: idOf(x) });
       const animItems = list(s.animations).map((x) => anims.get(idOf(x)) || { id: idOf(x), name: idOf(x) });
       const cover = coverOf(s, cat);
+      const sc = sceneScripts && sceneScripts.scenes ? sceneScripts.scenes[id] : null;
+      const roles = list(sc && sc.roles);
+      const steps = list(sc && sc.steps);
+      const roleItems = roles.map((x) => chars.get(idOf(x)) || { id: idOf(x), name: idOf(x) });
+      const hasRoleModel = roleItems.some((c) => c && c.glb);
       const playable = playableCast(cat, s);
       const first = playable[0];
-      const stage = first
-        ? `<div class="viewer" id="viewer"></div>
+      let stage;
+      if (steps.length && hasRoleModel) {
+        const roleLine = roleItems.map((c) => c.name || idOf(c)).join(' + ');
+        stage = `<div class="viewer" id="viewer"></div>
+            <div class="vctl" id="vctl"></div>
+            <p class="meta" id="scenecast">${esc(roleLine)} · real game scene clips — drag to turn</p>`;
+      } else if (first) {
+        stage = `<div class="viewer" id="viewer"></div>
             <div class="vctl" id="vctl"></div>
             ${playable.length > 1
               ? `<div class="chips castpick" id="castpick">${playable
                   .map((c, i) => `<button type="button" data-char="${esc(idOf(c))}" class="${i === 0 ? 'on' : ''}">${esc(c.name || idOf(c))}</button>`)
                   .join('')}</div>`
               : ''}
-            <p class="meta" id="scenecast">${esc(first.name || idOf(first))} · real game clip — press play, drag to turn</p>`
-        : cover
-          ? `<img class="sceneimg" src="${esc(cover)}" alt="">`
-          : '<div class="ph big"></div>';
+            <p class="meta" id="scenecast">${esc(first.name || idOf(first))} · real game clip — press play, drag to turn</p>`;
+      } else {
+        stage = cover ? `<img class="sceneimg" src="${esc(cover)}" alt="">` : '<div class="ph big"></div>';
+      }
+      const stepButtons = steps
+        .map((st, i) => {
+          const names = list(st.a).map((c, j) => (c ? `${roleItems[j] ? roleItems[j].name || idOf(roleItems[j]) : 'role ' + (j + 1)}: ${c}` : ''));
+          const label = names.filter(Boolean).join('  ·  ') || 'no clip';
+          return `<button type="button" data-step="${i}" title="${esc(label)}">Step ${i + 1} <small>${esc(list(st.a).filter(Boolean).join(' + ') || '—')}</small></button>`;
+        })
+        .join('');
+      const clipsBox = steps.length && hasRoleModel
+        ? `<div class="chips" id="modelclips">${stepButtons}</div>
+           <p class="note">${steps.length} real scene steps from the game script — press play and the cast plays each step in sync, or pick a step.</p>`
+        : `<div class="chips" id="modelclips"><em>${first ? 'loading model…' : 'no playable clip for this cast'}</em></div>`;
       return `${crumb('#/scenes', 'Scenes')}
         <h2>${esc(s.name || id)} <small>${esc(s.kind || '')}</small></h2>
         <div class="detail">
           <div class="stage">
             ${stage}
             ${s.compat ? `<p class="meta">${esc(s.compat)}</p>` : ''}
-            ${s.stage ? `<p class="meta">stage: ${esc(s.stage)}</p>` : ''}
             ${s.kind === 'level' ? '<p class="meta">Game level (map) from the game build scene list — the game files list no cast for it.</p>' : ''}
           </div>
           <aside>
-            <h3>Cast <small>${castItems.length}</small></h3>
-            <div class="chips">${castItems.map((c) => chipLink('#/character?id=', idOf(c), c.name || idOf(c))).join('') || '<em>no cast in game files</em>'}</div>
-            <h3>Playable clips <small id="clipcount"></small></h3>
-            <div class="chips" id="modelclips"><em>${first ? 'loading model…' : 'no playable clip for this cast'}</em></div>
+            <h3>Cast <small>${roleItems.length || castItems.length}</small></h3>
+            <div class="chips">${(roleItems.length ? roleItems : castItems).map((c) => chipLink('#/character?id=', idOf(c), c.name || idOf(c))).join('') || '<em>no cast in game files</em>'}</div>
+            <h3>Scene steps <small id="clipcount">${steps.length || ''}</small></h3>
+            ${clipsBox}
             <h3>Animation names <small>${animItems.length}</small></h3>
             <div class="chips">${animItems.map((a) => chipLink('#/animations?id=', idOf(a), a.name || idOf(a))).join('') || '<em>none in catalog</em>'}</div>
           </aside>
