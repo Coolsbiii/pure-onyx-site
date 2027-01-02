@@ -7,6 +7,24 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=6';
+// Compute box from ALL visible meshes (no far-mesh filtering) for models like Helidrone.
+function allVisibleBox(model) {
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  let has = false;
+  model.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.visible) return;
+    if (!o.material) return;
+    const nm = (o.name || '').toLowerCase();
+    if (nm.includes('censormesh') || nm === 'glow' || nm === '_glow') return;
+    let b;
+    try { b = new THREE.Box3().setFromObject(o); } catch (e) { return; }
+    if (!b || b.isEmpty() || !isFinite(b.min.x)) return;
+    if (!has) { box.copy(b); has = true; } else { box.union(b); }
+  });
+  if (!has) return fitBounds(model);
+  return box;
+}
 
 const baseName = (p) => String(p || '').split('/').pop();
 const sanitizeNode = (s) => String(s).replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
@@ -66,6 +84,47 @@ function makeClip(rec, model) {
   if (!tracks.length || !bound) return null;
   const clip = new THREE.AnimationClip(rec.name, dur, tracks);
   return { clip, bound, loop: !!rec.loop, dur };
+}
+
+
+// Shared framing helper: grounds, scales, sets camera + diagnostics.
+// box: THREE.Box3 of visible meshes. scale: current model/cast scale.
+function applyFrame(camera, controls, disc, box, scale, el) {
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const top = Math.max(size.y * scale, 0.01);
+  const wide = Math.max(Math.max(size.x, size.z) * scale, 0.01);
+  const tx = center.x * scale;
+  const ty = center.y * scale;
+  const tz = center.z * scale;
+  if (disc) {
+    disc.position.set(tx, Math.min(0, (center.y - size.y / 2) * scale), tz);
+    disc.scale.setScalar(Math.max(0.55, wide / 2.2));
+  }
+  controls.target.set(tx, ty, tz);
+  const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
+  const tv = Math.tan(THREE.MathUtils.degToRad(19));
+  const halfH = top / 2;
+  const halfW = wide / 2;
+  const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.2 + 0.3;
+  controls.minDistance = Math.max(0.35, dist * 0.2);
+  controls.maxDistance = Math.max(60, dist * 4);
+  camera.near = dist / 100;
+  camera.far = dist * 10;
+  camera.updateProjectionMatrix();
+  camera.position.set(tx, ty, tz + dist);
+  camera.lookAt(controls.target);
+  controls.update();
+  // Diagnostics
+  el.dataset.camPos = camera.position.toArray().map((v) => v.toFixed(4)).join(',');
+  el.dataset.camTarget = controls.target.toArray().map((v) => v.toFixed(4)).join(',');
+  el.dataset.dist = dist.toFixed(4);
+  el.dataset.near = camera.near.toFixed(4);
+  el.dataset.far = camera.far.toFixed(4);
+  el.dataset.bboxMin = box.min.toArray().map((v) => v.toFixed(6)).join(',');
+  el.dataset.bboxMax = box.max.toArray().map((v) => v.toFixed(6)).join(',');
+  el.dataset.bboxSize = size.toArray().map((v) => v.toFixed(6)).join(',');
+  el.dataset.castScale = scale.toFixed(4);
 }
 
 export function mountViewer(el, { url, animFile = null, clip = null, onReady = null, onTick = null } = {}) {
@@ -270,28 +329,26 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       // Frame the model AFTER the first clip is applied at t=0: some exports only
       // report real skinned bounds once posed (SplicerChain's bind boxes are 100x too small).
       if (mixer) mixer.update(0);
-      const box = fitBounds(model);
+      // Ground using visible meshes only. Helidrone has far-apart nodes: frame all.
+      const isHeli = /helicopter|drone|helidrone/i.test(url);
+      let gbox = isHeli ? allVisibleBox(model) : fitBounds(model);
+      if (gbox && !gbox.isEmpty() && isFinite(gbox.min.y)) {
+        model.position.y -= gbox.min.y;
+      }
+      // Scale to ~1.8 units tall.
+      let box = isHeli ? allVisibleBox(model) : fitBounds(model);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       const s = 1.8 / Math.max(size.x, size.y, size.z, 1e-4);
       model.scale.setScalar(s);
       model.position.sub(center.clone().multiplyScalar(s));
       model.position.y += (size.y * s) / 2;
-      const top = size.y * s;
-      const wide = (Math.max(size.x, size.z) * s) * 0.95;
-      disc.scale.setScalar(Math.max(0.55, wide / 2.2));
-      controls.target.set(0, top / 2, 0);
-      const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
-      const tv = Math.tan(THREE.MathUtils.degToRad(19));
-      const halfH = top / 2;
-      const halfW = wide / 2;
-      const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.28 + 0.2;
-      controls.minDistance = Math.max(0.35, dist * 0.28);
-      controls.maxDistance = Math.max(30, dist * 3);
-      // 3/4 view from slightly above reads better than dead-on and shows depth.
-      camera.position.set(dist * 0.26, top / 2 + dist * 0.24, dist * 0.96);
-      camera.lookAt(controls.target);
-      controls.update();
+      // Recompute box after scaling for camera framing.
+      box = isHeli ? allVisibleBox(model) : fitBounds(model);
+      const dsize = box.getSize(new THREE.Vector3());
+      disc.scale.setScalar(Math.max(0.55, (Math.max(dsize.x, dsize.z)) / 2.2));
+      // Shared camera framing (same as scene page).
+      applyFrame(camera, controls, disc, box, 1, el);
 
       ready = true;
       hideSpin();
@@ -596,7 +653,6 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
         }
       }
       // Frame the whole cast from visible meshes only, at step 0 static pose.
-      // Do not sample animation poses for the box.
       castGroup.updateMatrixWorld(true);
       const box = new THREE.Box3();
       let hasBox = false;
@@ -610,50 +666,19 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
       if (!hasBox) {
         box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1.8, 0.5));
       }
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
       // One global scale for the whole cast.
       const s = 100;
       castGroup.scale.setScalar(s);
       // Clamp: if resulting height is under 0.1 or over 100, rescale to ~1.8.
+      const size = box.getSize(new THREE.Vector3());
       const scaledH = size.y * s;
       let finalScale = s;
       if (scaledH < 0.1 || scaledH > 100) {
         finalScale = 1.8 / Math.max(size.y, 1e-4);
         castGroup.scale.setScalar(finalScale);
       }
-      const top = size.y * finalScale;
-      const wide = Math.max(size.x, size.z) * finalScale;
-      const tx = center.x * finalScale;
-      const ty = center.y * finalScale;
-      const tz = center.z * finalScale;
-      disc.position.set(tx, Math.min(0, (center.y - size.y / 2) * finalScale), tz);
-      disc.scale.setScalar(Math.max(1.0, wide / 1.6));
-      controls.target.set(tx, ty, tz);
-      const aspect = (el.clientWidth || 640) / Math.max(1, el.clientHeight || 420);
-      const tv = Math.tan(THREE.MathUtils.degToRad(19));
-      // Camera robust: distance from body height and width.
-      const halfH = top / 2;
-      const halfW = wide / 2;
-      const dist = Math.max(halfH / tv, halfW / (tv * Math.max(0.35, aspect))) * 1.2 + 0.3;
-      controls.minDistance = Math.max(0.35, dist * 0.2);
-      controls.maxDistance = Math.max(60, dist * 4);
-      camera.near = dist / 100;
-      camera.far = dist * 10;
-      camera.updateProjectionMatrix();
-      // Place camera on +Z, look at body centre.
-      camera.position.set(tx, ty, tz + dist);
-      camera.lookAt(controls.target);
-      controls.update();
-      // Diagnostics: write numbers onto holder element as data attributes.
-      el.dataset.camPos = camera.position.toArray().map((v) => v.toFixed(4)).join(',');
-      el.dataset.camTarget = controls.target.toArray().map((v) => v.toFixed(4)).join(',');
-      el.dataset.dist = dist.toFixed(4);
-      el.dataset.near = camera.near.toFixed(4);
-      el.dataset.far = camera.far.toFixed(4);
-      el.dataset.bboxMin = box.min.toArray().map((v) => v.toFixed(6)).join(',');
-      el.dataset.bboxMax = box.max.toArray().map((v) => v.toFixed(6)).join(',');
-      el.dataset.bboxSize = size.toArray().map((v) => v.toFixed(6)).join(',');
+      // Shared camera framing.
+      applyFrame(camera, controls, disc, box, finalScale, el);
       el.dataset.castScale = finalScale.toFixed(4);
 
       ready = true;
