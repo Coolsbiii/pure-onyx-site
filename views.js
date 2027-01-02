@@ -31,22 +31,33 @@ export function makeViews(H) {
     }
     return '';
   }
+  function playableCast(cat, s) {
+    const chars = byId(cat.characters);
+    const out = [];
+    for (const x of list(s.characters)) {
+      const c = chars.get(idOf(x));
+      if (c && c.glb && animFor(c)) out.push(c);
+    }
+    return out;
+  }
   function sceneCard(s, cat) {
     const id = idOf(s);
     const cast = castOf(s, cat);
     const cover = coverOf(s, cat);
+    const clips = playableCast(cat, s).reduce((n, c) => n + clipCount(c), 0);
     const hay = [s.name || id, s.compat || '', s.stage || '', ...cast].join(' ').toLowerCase();
     return `<a class="card" data-name="${esc(hay)}" href="#/scene?id=${encodeURIComponent(id)}">
       ${cover ? `<img loading="lazy" src="${esc(cover)}" alt="">` : '<div class="ph"></div>'}
       <div class="body">
         <h3>${esc(s.name || id)}</h3>
         <p class="cast">${cast.length ? esc(cast.join(' · ')) : 'no cast listed'}</p>
-        <p>${list(s.characters).length} cast · ${list(s.animations).length} anim${s.stage ? ' · ' + esc(s.stage) : ''}</p>
+        <p>${list(s.characters).length} cast · ${clips} clips${s.stage ? ' · ' + esc(s.stage) : ''}</p>
       </div>
     </a>`;
   }
 
   return {
+    playableCast,
     homeView(cat) {
       const chars = list(cat.characters);
       const scenes = list(cat.scenes);
@@ -60,7 +71,7 @@ export function makeViews(H) {
         <section class="hero">
           <p class="kicker">real game files · real models · real clips</p>
           <h1>PURE ONYX <span>1:1</span></h1>
-          <p class="sub">A 1:1 mirror of the Pure Onyx PC game, build ${ver}: spin ${withModel} 3D character models with real game animation clips, browse ${scenes.length} scenes and ${anims.length} catalogued animation names — all pulled straight from the game files.</p>
+          <p class="sub">A 1:1 mirror of the Pure Onyx PC game, build ${ver}: spin ${withModel} 3D character models with real game animation clips, open ${scenes.length} scenes (spin their cast and play clips) and browse ${anims.length} catalogued animation names — all pulled straight from the game files.</p>
         </section>
         <section class="stats">
           <a href="#/characters"><b>${chars.length}</b>characters</a>
@@ -117,7 +128,11 @@ export function makeViews(H) {
     scenesView(cat) {
       const items = list(cat.scenes);
       if (!items.length) return `<h2>Scenes</h2>${empty(cat.error ? 'catalog error: ' + cat.error : 'No scenes in the catalog yet.')}`;
+      const gallery = items.filter((s) => s.kind === 'gallery').length;
+      const levels = items.length - gallery;
+      const castCount = items.filter((s) => playableCast(cat, s).length).length;
       return `<h2>Scenes <small>${items.length}</small></h2>
+        <p class="note">${gallery} gallery scenes and ${levels} game levels, from the game's own scene list. Open a scene to spin its cast and play real game clips (${castCount} scenes have a cast model you can spin).</p>
         ${filterInput('listfilter', 'filter scenes or cast names…')}
         <div class="grid" id="listgrid">${items.map((s) => sceneCard(s, cat)).join('')}</div>
         <p id="noMatch" class="meta" hidden>no matches</p>`;
@@ -131,19 +146,36 @@ export function makeViews(H) {
       const castItems = list(s.characters).map((x) => chars.get(idOf(x)) || { id: idOf(x), name: idOf(x) });
       const animItems = list(s.animations).map((x) => anims.get(idOf(x)) || { id: idOf(x), name: idOf(x) });
       const cover = coverOf(s, cat);
+      const playable = playableCast(cat, s);
+      const first = playable[0];
+      const stage = first
+        ? `<div class="viewer" id="viewer"></div>
+            <div class="vctl" id="vctl"></div>
+            ${playable.length > 1
+              ? `<div class="chips castpick" id="castpick">${playable
+                  .map((c, i) => `<button type="button" data-char="${esc(idOf(c))}" class="${i === 0 ? 'on' : ''}">${esc(c.name || idOf(c))}</button>`)
+                  .join('')}</div>`
+              : ''}
+            <p class="meta" id="scenecast">${esc(first.name || idOf(first))} · real game clip — press play, drag to turn</p>`
+        : cover
+          ? `<img class="sceneimg" src="${esc(cover)}" alt="">`
+          : '<div class="ph big"></div>';
       return `${crumb('#/scenes', 'Scenes')}
         <h2>${esc(s.name || id)} <small>${esc(s.kind || '')}</small></h2>
         <div class="detail">
           <div class="stage">
-            ${cover ? `<img class="sceneimg" src="${esc(cover)}" alt="">` : '<div class="ph big"></div>'}
+            ${stage}
             ${s.compat ? `<p class="meta">${esc(s.compat)}</p>` : ''}
             ${s.stage ? `<p class="meta">stage: ${esc(s.stage)}</p>` : ''}
+            ${s.kind === 'level' ? '<p class="meta">Game level (map) from the game build scene list — the game files list no cast for it.</p>' : ''}
           </div>
           <aside>
             <h3>Cast <small>${castItems.length}</small></h3>
-            <div class="chips">${castItems.map((c) => chipLink('#/character?id=', idOf(c), c.name || idOf(c))).join('') || '<em>none in catalog</em>'}</div>
+            <div class="chips">${castItems.map((c) => chipLink('#/character?id=', idOf(c), c.name || idOf(c))).join('') || '<em>no cast in game files</em>'}</div>
+            <h3>Playable clips <small id="clipcount"></small></h3>
+            <div class="chips" id="modelclips"><em>${first ? 'loading model…' : 'no playable clip for this cast'}</em></div>
             <h3>Animation names <small>${animItems.length}</small></h3>
-            <div class="chips">${animItems.map((a) => chipLink('#/animation?id=', idOf(a), a.name || idOf(a))).join('') || '<em>none in catalog</em>'}</div>
+            <div class="chips">${animItems.map((a) => chipLink('#/animations?id=', idOf(a), a.name || idOf(a))).join('') || '<em>none in catalog</em>'}</div>
           </aside>
         </div>`;
     },
@@ -235,7 +267,7 @@ export function makeViews(H) {
           <p>Source: Pure Onyx PC build${cat.version ? ` v${esc(cat.version)}` : ''}${cat.source_zip ? ` (${esc(cat.source_zip)})` : ''}.</p>
           <p>Dump: AssetStudioModCLI v0.20.0 — textures, sprites, audio, text, Animator FBX, split-object models — catalogued in <code>data/catalog.json</code>.</p>
           <p>Animation clips: real <code>AnimationClip</code> assets dumped from the game bundles, retargeted bone-for-bone onto the model rigs and served as compact sidecars in <code>assets/anim/*.json</code>. A character page loads only its own GLB when it opens.</p>
-          <p>Models: duplicate mesh copies removed, Draco compressed, textures at 1024 px WebP.</p>
+          <p>Models: duplicate mesh copies removed, Draco compressed, textures at 1024 px WebP. Censor, outline and debug helper meshes that the game uses for its own rendering are hidden in the viewer; untextured parts get a neutral colour.</p>
           ${cat.coverage ? `<pre>${esc(typeof cat.coverage === 'string' ? cat.coverage : JSON.stringify(cat.coverage, null, 2))}</pre>` : ''}
         </div>`;
     },
