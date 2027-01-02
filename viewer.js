@@ -10,6 +10,12 @@ import { fitBounds, prepModel, shadowDisc } from './modelprep.js?v=5';
 
 const baseName = (p) => String(p || '').split('/').pop();
 const sanitizeNode = (s) => String(s).replace(/\s/g, '_').replace(/[\[\]\.:\/]/g, '');
+// true when the model has a node from the given rig prefix (e.g. "Bio_Vioreaper")
+function hasPrefixNode(model, rig) {
+  let hit = false;
+  model.traverse((o) => { if (!hit && o.name && o.name.startsWith(rig) && o.name.length > rig.length + 1) hit = true; });
+  return hit;
+}
 
 function decodeInt16(b64) {
   const bin = atob(b64);
@@ -38,9 +44,15 @@ function makeClip(rec, model) {
   const seen = new Set();
   const add = (node, prop, values) => {
     const nm = sanitizeNode(node);
-    if (!nm || seen.has(nm)) return;
-    if (!model.getObjectByName(nm)) return;
-    seen.add(nm);
+    const key = nm + '|' + prop;
+    if (!nm || seen.has(key)) return;
+    // Several GLBs carry two rigs with the same node names (game + LOD copy);
+    // getObjectByName returns the first, which may be the one nothing is skinned
+    // to.  Drive the bones the visible SkinnedMeshes actually use.
+    const pref = model.userData && model.userData.bones;
+    const target = (pref && pref.get(nm)) || model.getObjectByName(nm);
+    if (!target) return;
+    seen.add(key);
     bound += 1;
     if (prop === 'quaternion') tracks.push(new THREE.QuaternionKeyframeTrack(nm + '.quaternion', times, values));
     else if (prop === 'position') tracks.push(new THREE.VectorKeyframeTrack(nm + '.position', times, values));
@@ -48,7 +60,9 @@ function makeClip(rec, model) {
   };
   for (const [node, b64] of rec.rot || []) add(node, 'quaternion', decodeInt16(b64));
   for (const [node, b64] of rec.pos || []) add(node, 'position', decodeFloat32(b64));
-  for (const [node, b64] of rec.scale || []) add(node, 'scale', decodeFloat32(b64));
+  // scale curves are unreliable in the dumped clips (correction bones carry
+  // multi-x scales) and explode the skin, so keep the bind scale.
+  // for (const [node, b64] of rec.scale || []) add(node, 'scale', decodeFloat32(b64));
   if (!tracks.length || !bound) return null;
   const clip = new THREE.AnimationClip(rec.name, dur, tracks);
   return { clip, bound, loop: !!rec.loop, dur };
@@ -490,6 +504,17 @@ export function mountScene(el, { actors = [], clipsFile = null, steps = [], onRe
       if (clipsFile) {
         const res = await fetch(clipsFile, { cache: 'no-store' });
         if (res.ok) clips = (await res.json()).clips || {};
+      }
+      const rootTracks = [];
+      for (const rec of Object.values(clips)) {
+        for (const k of ['rot', 'pos', 'scale']) {
+          for (const [node] of rec[k] || []) {
+            if (/:Root_M$/.test(node) && !/(Neck|Jaw|Hair|Dong|Bulge|Stomach|RootPart)/.test(node)) {
+              const nm = sanitizeNode(node);
+              if (!rootTracks.includes(nm)) rootTracks.push(nm);
+            }
+          }
+        }
       }
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i];
