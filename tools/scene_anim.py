@@ -12,6 +12,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +27,8 @@ def build_clip(rec, info):
     kept = 0
     for key in ("rot", "pos", "scale"):
         for node, b64 in rec.get(key) or []:
-            if node in info["raw"] or sanitize(node) in info["san"]:
+            is_root = key != "scale" and node.endswith(":Root_M") and not re.search(r"Neck|Jaw|Hair|Dong|Bulge|Stomach|RootPart", node)
+            if node in info["raw"] or sanitize(node) in info["san"] or is_root:
                 new[key].append([node, unity_to_gltf(key, b64)])
                 kept += 1
     if not kept:
