@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Debug GLB viewer</title>
+<style>
+body { margin:0; background:#111; color:#eee; font:14px sans-serif; }
+#info { position:fixed; top:8px; left:8px; background:rgba(0,0,0,.7); padding:8px; border-radius:6px; max-width:400px; z-index:10; }
+canvas { display:block; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="info">loading...</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+const id = new URLSearchParams(location.search).get('id') || 'onyx';
+const glbPath = `assets/glb/${id.charAt(0).toUpperCase()+id.slice(1)}.glb`;
+
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x222222);
+const camera = new THREE.PerspectiveCamera(38, window.innerWidth/window.innerHeight, 0.01, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+
+// Simple lights
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1));
+const key = new THREE.DirectionalLight(0xffffff, 1);
+key.position.set(2,4,3);
+scene.add(key);
+
+const draco = new DRACOLoader();
+draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/');
+const loader = new GLTFLoader();
+loader.setDRACOLoader(draco);
+
+loader.load(glbPath, (gltf) => {
+  const model = gltf.scene;
+  scene.add(model);
+
+  // Fit to box
+  model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const s = 2 / Math.max(size.x, size.y, size.z, 1e-4);
+  model.scale.setScalar(s);
+  model.position.sub(center.clone().multiplyScalar(s));
+  camera.position.set(0, 0, 5);
+  camera.lookAt(0,0,0);
+  controls.target.set(0,0,0);
+  controls.update();
+
+  // Log material info
+  const info = [];
+  model.traverse((o) => {
+    if (o.isMesh) {
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      info.push(`${o.name}: color=${m.color?.getHexString()}, map=${!!m.map}, emissive=${m.emissive?.getHexString()}, transparent=${m.transparent}, opacity=${m.opacity}, side=${m.side}, vertexColors=${m.vertexColors}`);
+    }
+  });
+  document.getElementById('info').textContent = `meshes: ${info.length}\n` + info.slice(0,5).join('\n');
+  console.log('ALL MATERIALS:', info);
+}, undefined, (e) => {
+  document.getElementById('info').textContent = 'ERROR: ' + e.message;
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
