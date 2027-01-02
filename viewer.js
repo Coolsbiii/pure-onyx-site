@@ -140,7 +140,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
   const setSpin = (t) => { spinTxt.textContent = t; };
   const hideSpin = () => { if (spin.parentNode) spin.remove(); };
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
   const __testCube = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshBasicMaterial({color: 0x00ff00}));
   __testCube.position.set(0, 0.9, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -427,6 +427,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     if (mixer) mixer.update(dt);
     controls.update();
     renderer.render(scene, camera);
+    if (Math.random() < 0.01) console.log('rendering, scene children:', scene.children.length);
     if (onTick && current) onTick(current.time, current.getClip().duration);
   });
 
