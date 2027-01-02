@@ -86,8 +86,8 @@ jobs:
           while IFS= read -r b; do
             n=$((n+1))
             rm -rf tmpinfo && mkdir -p tmpinfo
-            timeout 240 $ASCLI "$b" -m info --load-all --export-asset-list xml -o tmpinfo > "lists/log-$n.txt" 2>&1 || echo "warn bundle $n rc=$?"
-            if [ -s tmpinfo/assets.xml ]; then cp tmpinfo/assets.xml "lists/list-$n.xml"; elif [ $n -le 3 ]; then echo "bundle $n no xml; log:"; head -5 "lists/log-$n.txt"; ls -R tmpinfo 2>/dev/null | head -5; fi
+            timeout 900 $ASCLI "$b" -m info --load-all --decompress-to-disk --export-asset-list xml -o tmpinfo > "lists/log-$n.txt" 2>&1 || { rcb=$?; echo "::warning::scenemap bundle $n failed rc=$rcb $(basename "$b")"; }
+            if [ -s tmpinfo/assets.xml ]; then cp tmpinfo/assets.xml "lists/list-$n.xml"; else echo "::warning::scenemap bundle $n no xml $(basename "$b")"; fi
             rm -rf tmpinfo
             if [ $((n % 10)) -eq 0 ]; then echo "bundle $n lists=$(ls lists/list-*.xml 2>/dev/null | wc -l)"; fi
           done < <(find "proj/${{ inputs.git_path }}/pure-onyx_Data/StreamingAssets/aa" -name '*.bundle' | sort)
