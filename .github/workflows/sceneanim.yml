@@ -1,0 +1,55 @@
+name: sceneanim
+
+# Rebuild the per-scene animation sidecars (assets/anim/scenes) from the packed
+# game clips in release clips-<version>.  Fast: no asset dump, no dotnet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: game version tag of the clips release
+        default: 0.150.0
+      do_commit:
+        description: '1 = commit assets/anim/scenes'
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  sceneanim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download packed clips from release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh release download "clips-${VERSION}" --repo "$GITHUB_REPOSITORY" -p clips-raw.tar.gz -D dl --clobber
+          tar -xzf dl/clips-raw.tar.gz
+          echo "packs: $(ls packs/*.json | grep -v _meta | wc -l)"
+
+      - name: Build scene sidecars
+        run: |
+          set -euo pipefail
+          python3 tools/scene_anim.py --scenes data/scenes.json --packs packs --glb assets/glb --catalog data/catalog.json --out assets/anim/scenes
+          du -sh assets/anim/scenes
+          python3 -c "import json;d=json.load(open('assets/anim/scenes/index.json'))['scenes'];print('sidecars',len(d),'MB',round(sum(x['bytes'] for x in d.values())/1e6,1))"
+
+      - name: Commit scene sidecars
+        if: inputs.do_commit == '1'
+        run: |
+          set -euo pipefail
+          git config user.name "onyx-site-bot"
+          git config user.email "onyx-site-bot@users.noreply.github.com"
+          git add assets/anim/scenes
+          git status --short | head -20
+          if git diff --cached --quiet; then echo "nothing changed"; exit 0; fi
+          git commit -m "Scene sidecars v${{ inputs.version }}: root-motion tracks (assets/anim/scenes)"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+          echo "::notice::pushed scene sidecars $(git rev-parse --short HEAD)"
