@@ -405,7 +405,7 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     }
   );
 
-  console.log('SETUP RENDER LOOP'); window._loopSetup = true; window._scene = scene; window._camera = camera; window._renderer = renderer;
+  console.log('SETUP RENDER LOOP'); window._loopSetup = true; window._scene = scene; window._camera = camera; window._renderer = renderer; window._controls = controls;
   renderer.setAnimationLoop(() => {
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
