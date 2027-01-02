@@ -422,7 +422,9 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
     }
   );
 
+  console.log('STARTING RENDER LOOP');
   renderer.setAnimationLoop(() => {
+    console.log('FRAME');
     const dt = clock.getDelta();
     if (mixer) mixer.update(dt);
     controls.update();
