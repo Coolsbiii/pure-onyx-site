@@ -108,8 +108,8 @@ export function makeViews(H) {
         <h2>${esc(ch.name || id)} <small>${esc(ch.kind || ch.role || '')}</small></h2>
         <div class="detail">
           <div class="stage">
-            ${ch.glb ? '<div class="viewer" id="viewer"></div>' : '<div class="viewer missing"><p>model not in game files</p></div>'}
-            ${ch.glb ? '' : '<p class="err">model not in game files</p>'}
+            ${ch.glb ? '<div class="viewer" id="viewer"></div>' : '<div class="viewer missing"><p>no mesh in game build</p></div>'}
+            ${ch.glb ? '' : '<p class="err">no mesh in game build</p>'}
             <div class="vctl" id="vctl"></div>
             ${ch.glb ? `<p class="meta">${esc(baseName(ch.glb))}</p>` : ''}
           </div>
