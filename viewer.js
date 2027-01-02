@@ -376,8 +376,10 @@ export function mountViewer(el, { url, animFile = null, clip = null, onReady = n
       const box2 = new THREE.Box3().setFromObject(model);
       const dsize = box2.getSize(new THREE.Vector3());
       disc.scale.setScalar(Math.max(0.55, (Math.max(dsize.x, dsize.z)) / 2.2));
-      // Shared camera framing (same as scene page).
-      applyFrame(camera, controls, disc, box2, 1, el);
+      // Skip applyFrame for debugging: use default camera.
+      controls.target.set(0, 0.9, 0);
+      camera.position.set(0, 1.4, 3.6);
+      camera.lookAt(controls.target);
 
       el.dataset.modelPos = model.position.toArray().map(v=>v.toFixed(4)).join(',');
       el.dataset.modelScale = model.scale.x.toFixed(4);
