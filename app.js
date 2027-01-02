@@ -1,5 +1,5 @@
 // PURE ONYX 1:1 — static SPA over data/catalog.json
-import { makeViews } from './views.js?v=189';
+import { makeViews } from './views.js?v=190';
 
 const appEl = document.getElementById('app');
 const footEl = document.getElementById('foot');
@@ -131,7 +131,7 @@ async function mountPlayer(url, animFile, clip) {
   if (!holder || !url) return;
   let mod;
   try {
-    mod = await import('./viewer.js?v=190');
+    mod = await import('./viewer.js?v=191');
   } catch (e) {
     holder.innerHTML = `<p class="err">viewer failed to load: ${esc(e.message || e)}</p>`;
     return;
@@ -188,6 +188,23 @@ function wireFilter(inputId, gridId, countId) {
   run();
 }
 
+function wireCastPick(cast) {
+  const box = document.getElementById('castpick');
+  if (!box) return;
+  box.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => {
+      const ch = cast.find((c) => idOf(c) === b.dataset.char);
+      if (!ch) return;
+      box.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      const mc = document.getElementById('modelclips');
+      if (mc) mc.innerHTML = '<em>loading model…</em>';
+      const note = document.getElementById('scenecast');
+      if (note) note.textContent = (ch.name || ch.id) + ' · real game clip — press play, drag to turn';
+      mountPlayer(ch.glb, animFor(ch).file, null);
+    };
+  });
+}
+
 function mountFromRoute(rt) {
   if (rt.path === '' || rt.path === 'home') wireFilter('homesearch', 'homegrid', 'homecount');
   else if (rt.path === 'characters' || rt.path === 'scenes' || rt.path === 'animations') wireFilter('listfilter', 'listgrid');
@@ -196,6 +213,14 @@ function mountFromRoute(rt) {
     if (!ch || !ch.glb) return;
     const an = animFor(ch);
     mountPlayer(ch.glb, an ? an.file : null, rt.clip || null);
+  } else if (rt.path === 'scene') {
+    const s = byId(cat.scenes).get(rt.id);
+    if (!s) return;
+    const cast = V.playableCast(cat, s);
+    if (!cast.length) return;
+    const ch = cast[0];
+    mountPlayer(ch.glb, animFor(ch).file, null);
+    wireCastPick(cast);
   } else if (rt.path === 'animation') {
     const a = byId(cat.animations).get(rt.id);
     if (!a) return;
